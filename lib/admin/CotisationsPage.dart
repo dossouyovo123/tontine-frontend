@@ -101,8 +101,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
       store.encaisserLocal(membre.id, sem);
       _showSnack('${membre.nom} — Sem.$sem encaissée ✓', Colors.green);
     } on ApiException catch (e) {
-    } on ApiException catch (e) {
-      _showSnack(e.firstError ?? e.message, Colors.red);
+      _erreurEncaissement(e, membre, sem);
     } finally { setState(() => _isLoading = false); }
   }
 
@@ -134,14 +133,54 @@ class _CotisationsPageState extends State<CotisationsPage> {
       ),
     );
     if (ok != true) return;
+    final motif = await _motifAnnulation();
+    if (motif == null) return;
     setState(() => _isLoading = true);
     try {
-      if (cotId != null) await ApiService().annulerCotisation(cotId);
+      if (cotId != null) await ApiService().annulerCotisation(cotId, motif: motif.isEmpty ? null : motif);
       store.annulerLocal(membre.id, sem);
       _showSnack('Sem.$sem marquée impayée pour ${membre.nom}', Colors.orange);
     } on ApiException catch (e) {
       _showSnack(e.message, Colors.red);
     } finally { setState(() => _isLoading = false); }
+  }
+
+  // 409 : un autre admin a déjà encaissé cette semaine ; on aligne l'affichage local.
+  void _erreurEncaissement(ApiException e, Membre membre, int sem) {
+    if (e.statusCode == 409) {
+      TontineStore().encaisserLocal(membre.id, sem);
+      _showSnack(e.message, Colors.orange.shade700);
+    } else {
+      _showSnack(e.firstError ?? e.message, Colors.red);
+    }
+  }
+
+  /// Motif obligatoire pour le principal ; '' pour un secondaire ; null si abandon.
+  Future<String?> _motifAnnulation() async {
+    if (!ApiService().estPrincipal) return '';
+    final ctrl = TextEditingController();
+    final motif = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Motif de l'annulation"),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Ex. : erreur de membre'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('RETOUR')),
+          ElevatedButton(
+            onPressed: () {
+              if (ctrl.text.trim().length >= 3) Navigator.pop(ctx, ctrl.text.trim());
+            },
+            child: const Text('VALIDER'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    return motif;
   }
 
   // ── WhatsApp ──────────────────────────────────────────────
@@ -506,7 +545,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
             }
             _showSnack('${membre.nom} — Sem.$sem encaissée ✓', Colors.green);
           } on ApiException catch (e) {
-            _showSnack(e.firstError ?? e.message, Colors.red);
+            _erreurEncaissement(e, membre, sem);
           } finally {
             setState(() => _isLoading = false);
           }
@@ -555,11 +594,13 @@ class _CotisationsPageState extends State<CotisationsPage> {
             ),
           );
           if (ok != true) return;
+          final motif = await _motifAnnulation();
+          if (motif == null) return;
 
           setState(() => _isLoading = true);
           try {
             if (resolvedCotId != null) {
-              await ApiService().annulerCotisation(resolvedCotId);
+              await ApiService().annulerCotisation(resolvedCotId, motif: motif.isEmpty ? null : motif);
             }
             store.annulerLocal(membre.id, sem);
 

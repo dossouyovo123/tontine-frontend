@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../Core/Tontine_store.dart';
 import 'package:intl/intl.dart';
 import 'LoginPage.dart';
+import 'ChangePasswordPage.dart';
 import 'admin/DashboardPage.dart';
 import 'admin/MembresPage.dart';
 import 'admin/CotisationsPage.dart';
@@ -46,6 +47,7 @@ class TontineAdminApp extends StatelessWidget {
         routes: {
           '/login': (_) => const LoginPage(),
           '/main':  (_) => const MainNavigation(),
+          '/changer-mot-de-passe': (_) => const ChangePasswordPage(),
         },
       ),
     );
@@ -112,12 +114,25 @@ class _MainNavigationState extends State<MainNavigation> {
     });
   }
 
-  final List<Widget> _pages = const [
-    DashboardPage(),
-    MembresPage(),
-    CotisationsPage(),
-    DistributionsPage(),
-    AdminMoreMenu(),
+  // Le secondaire n'a que l'encaissement, les membres et son profil.
+  late final bool _principal = ApiService().estPrincipal;
+
+  late final List<Widget> _pages = _principal
+      ? const [DashboardPage(), MembresPage(), CotisationsPage(), DistributionsPage(), AdminMoreMenu()]
+      : const [CotisationsPage(), MembresPage(), AdminMoreMenu()];
+
+  static const _itemsPrincipal = [
+    BottomNavigationBarItem(icon: Icon(Icons.dashboard_rounded), label: 'Accueil'),
+    BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Membres'),
+    BottomNavigationBarItem(icon: Icon(Icons.monetization_on_rounded), label: 'Cotisations'),
+    BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_rounded), label: 'Distributions'),
+    BottomNavigationBarItem(icon: Icon(Icons.more_horiz_rounded), label: 'Plus'),
+  ];
+
+  static const _itemsSecondaire = [
+    BottomNavigationBarItem(icon: Icon(Icons.monetization_on_rounded), label: 'Encaisser'),
+    BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Membres'),
+    BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Compte'),
   ];
 
   @override
@@ -143,18 +158,7 @@ class _MainNavigationState extends State<MainNavigation> {
         selectedLabelStyle:   const TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
         unselectedLabelStyle: const TextStyle(fontSize: 10),
         onTap: (i) => setState(() => _currentIndex = i),
-        items: const [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_rounded), label: 'Accueil'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.people_alt_rounded), label: 'Membres'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.monetization_on_rounded), label: 'Cotisations'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.account_balance_wallet_rounded), label: 'Distris'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.more_horiz_rounded), label: 'Plus'),
-        ],
+        items: _principal ? _itemsPrincipal : _itemsSecondaire,
       ),
     ),
   );
@@ -177,7 +181,7 @@ class AdminMoreMenu extends StatelessWidget {
         _buildProfileHeader(),
         Expanded(
           child: ListView(padding: const EdgeInsets.all(20), children: [
-
+            if (ApiService().estPrincipal) ...[
             const _SectionLabel('GESTION'),
             _buildMenuTile(context,
                 Icons.two_wheeler_rounded,
@@ -235,6 +239,7 @@ class AdminMoreMenu extends StatelessWidget {
                 const HistoriqueDepensesPage()),
 
             const SizedBox(height: 16),
+            ],
             const _SectionLabel('MON COMPTE'),
             _buildMenuTile(context,
                 Icons.admin_panel_settings_rounded,
