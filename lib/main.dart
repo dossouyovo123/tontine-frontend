@@ -10,7 +10,7 @@ import 'admin/MembresPage.dart';
 import 'admin/CotisationsPage.dart';
 import 'admin/DistributionsPage.dart';
 import 'admin/Sanctions.dart';
-import 'admin/ComplementsPage.dart';
+import 'admin/Complementspage.dart';
 import'admin/DepensesPage.dart';
 import'admin/BeneficePage.dart';
 // ============================================================
