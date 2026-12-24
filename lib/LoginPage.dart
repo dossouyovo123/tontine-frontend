@@ -31,7 +31,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       // ✅ Login API + sauvegarde token
-      await ApiService().login(
+      final res = await ApiService().login(
         _emailCtrl.text.trim(),
         _passwordCtrl.text,
       );
@@ -43,7 +43,8 @@ class _LoginPageState extends State<LoginPage> {
       // Appeler les deux créait une race condition qui corrompait
       // le token en mémoire et provoquait des 401 sur la nouvelle session.
 
-      Navigator.pushReplacementNamed(context, '/main');
+      final provisoire = res['admin']?['must_change_password'] == true;
+      Navigator.pushReplacementNamed(context, provisoire ? '/changer-mot-de-passe' : '/main');
 
     } on ApiException catch (e) {
       _showError(e.firstError ?? e.message);

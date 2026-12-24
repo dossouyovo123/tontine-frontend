@@ -520,6 +520,7 @@ class _MembresPageState extends State<MembresPage> {
                     MaterialPageRoute(
                         builder: (_) => MembreProfilPage(membre: membre)));
               }),
+          if (ApiService().estPrincipal) ...[
           _aTile(Icons.edit_rounded, 'Modifier', Colors.blue, () {
             Navigator.pop(context);
             _showForm(membre);
@@ -557,6 +558,7 @@ class _MembresPageState extends State<MembresPage> {
                 Navigator.pop(context);
                 _supprimer(membre);
               }),
+          ],
         ]),
       ),
     );

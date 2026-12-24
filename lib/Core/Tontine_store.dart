@@ -78,6 +78,10 @@ class ApiService {
 
   String? _token;
 
+  // Rôle de l'admin connecté, renvoyé par /login.
+  String role = 'secondaire';
+  bool get estPrincipal => role == 'principal';
+
   Future<String?> getToken() async {
     if (_token != null) return _token;
     final p = await SharedPreferences.getInstance();
@@ -213,11 +217,16 @@ class ApiService {
     final r = await req('POST', '/login',
         body: {'email': email, 'password': password}, auth: false);
     await saveToken(r['token']);
+    role = (r['admin']?['role'] as String?) ?? 'secondaire';
     return r as Map<String, dynamic>;
   }
 
+  Future<void> changerMotDePasse(String password, String confirmation) async =>
+      req('PUT', '/me', body: {'password': password, 'password_confirmation': confirmation});
+
   Future<void> logout() async {
     try { await req('POST', '/logout'); } catch (_) {}
+    role = 'secondaire';
     await clearToken();
   }
 
@@ -298,7 +307,8 @@ class ApiService {
         if (annee != null) 'annee': annee,
       })) as Map<String, dynamic>;
 
-  Future<void> annulerCotisation(int id) async => req('PUT', '/cotisations/$id/annuler');
+  Future<void> annulerCotisation(int id, {String? motif}) async =>
+      req('PUT', '/cotisations/$id/annuler', body: motif != null ? {'motif': motif} : null);
 
   Future<Map<String, dynamic>> getCotisationsMembre(int membreId) async =>
       (await req('GET', '/membres/$membreId/cotisations')) as Map<String, dynamic>;
