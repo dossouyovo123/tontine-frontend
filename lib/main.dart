@@ -8,7 +8,6 @@ import 'LoginPage.dart';
 import 'ChangePasswordPage.dart';
 import 'admin/DashboardPage.dart';
 import 'admin/MembresPage.dart';
-import 'admin/CotisationsPage.dart';
 import 'admin/DistributionsPage.dart';
 import 'admin/Sanctions.dart';
 import 'admin/Complementspage.dart';
@@ -16,6 +15,7 @@ import'admin/DepensesPage.dart';
 import'admin/BeneficePage.dart';
 import 'admin/AdminsPage.dart';
 import 'admin/CaissePage.dart';
+import 'admin/EncaissementPage.dart';
 // ============================================================
 // MAIN
 // ============================================================
@@ -120,13 +120,13 @@ class _MainNavigationState extends State<MainNavigation> {
   late final bool _principal = ApiService().estPrincipal;
 
   late final List<Widget> _pages = _principal
-      ? const [DashboardPage(), MembresPage(), CotisationsPage(), DistributionsPage(), AdminMoreMenu()]
-      : const [CotisationsPage(), MembresPage(), AdminMoreMenu()];
+      ? const [DashboardPage(), MembresPage(), EncaissementPage(), DistributionsPage(), AdminMoreMenu()]
+      : const [EncaissementPage(), MembresPage(), AdminMoreMenu()];
 
   static const _itemsPrincipal = [
     BottomNavigationBarItem(icon: Icon(Icons.dashboard_rounded), label: 'Accueil'),
     BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Membres'),
-    BottomNavigationBarItem(icon: Icon(Icons.monetization_on_rounded), label: 'Cotisations'),
+    BottomNavigationBarItem(icon: Icon(Icons.monetization_on_rounded), label: 'Encaisser'),
     BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_rounded), label: 'Distributions'),
     BottomNavigationBarItem(icon: Icon(Icons.more_horiz_rounded), label: 'Plus'),
   ];
