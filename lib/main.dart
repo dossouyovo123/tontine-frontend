@@ -14,6 +14,8 @@ import 'admin/Sanctions.dart';
 import 'admin/Complementspage.dart';
 import'admin/DepensesPage.dart';
 import'admin/BeneficePage.dart';
+import 'admin/AdminsPage.dart';
+import 'admin/CaissePage.dart';
 // ============================================================
 // MAIN
 // ============================================================
@@ -184,6 +186,20 @@ class AdminMoreMenu extends StatelessWidget {
             if (ApiService().estPrincipal) ...[
             const _SectionLabel('GESTION'),
             _buildMenuTile(context,
+                Icons.point_of_sale_rounded,
+                const Color(0xFF2E7D32),
+                [const Color(0xFF1B5E20), const Color(0xFF43A047)],
+                'Caisse du jour',
+                'Encaissements par administrateur',
+                const CaissePage()),
+            _buildMenuTile(context,
+                Icons.manage_accounts_rounded,
+                const Color(0xFF1565C0),
+                [const Color(0xFF0D47A1), const Color(0xFF1976D2)],
+                'Administrateurs',
+                'Créer et désactiver les comptes',
+                const AdminsPage()),
+            _buildMenuTile(context,
                 Icons.two_wheeler_rounded,
                 const Color(0xFFE65100),
                 [const Color(0xFFE65100), const Color(0xFFFF7043)],
@@ -241,6 +257,14 @@ class AdminMoreMenu extends StatelessWidget {
             const SizedBox(height: 16),
             ],
             const _SectionLabel('MON COMPTE'),
+            if (!ApiService().estPrincipal)
+              _buildMenuTile(context,
+                  Icons.point_of_sale_rounded,
+                  const Color(0xFF2E7D32),
+                  [const Color(0xFF1B5E20), const Color(0xFF43A047)],
+                  'Ma caisse du jour',
+                  'Total de mes encaissements',
+                  const CaissePage()),
             _buildMenuTile(context,
                 Icons.admin_panel_settings_rounded,
                 const Color(0xFF1565C0),

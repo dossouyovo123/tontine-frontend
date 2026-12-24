@@ -221,6 +221,19 @@ class ApiService {
     return r as Map<String, dynamic>;
   }
 
+  // ── Administrateurs (principal) ──────────────────────────
+  Future<List<dynamic>> getAdmins() async => (await req('GET', '/admins')) as List<dynamic>;
+
+  Future<void> creerAdmin(Map<String, dynamic> data) async => req('POST', '/admins', body: data);
+
+  Future<void> desactiverAdmin(int id) async => req('POST', '/admins/$id/desactiver');
+
+  Future<void> reactiverAdmin(int id) async => req('POST', '/admins/$id/reactiver');
+
+  // ── Caisse du jour (date au format AAAA-MM-JJ) ───────────
+  Future<Map<String, dynamic>> getCaisse(String date) async =>
+      (await req('GET', '/caisse?date=$date')) as Map<String, dynamic>;
+
   Future<void> changerMotDePasse(String password, String confirmation) async =>
       req('PUT', '/me', body: {'password': password, 'password_confirmation': confirmation});
 
