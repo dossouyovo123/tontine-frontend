@@ -135,6 +135,33 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
+  Future<void> _choixMontant(Membre m) async {
+    final reste = m.montantCotisation - _store.montantPartiel(m.id, _sem);
+    final choix = await showFormSheet<String>(
+      context: context,
+      title: m.nom,
+      subtitle: 'Semaine $_sem · reste à payer ${_fmt.format(reste)} F',
+      builder: (ctx) => TileGroup(children: [
+        ActionTile(
+          icon: Icons.check_circle_outline_rounded,
+          color: AppColors.success,
+          title: 'Encaisser ${_fmt.format(reste)} F',
+          subtitle: reste == m.montantCotisation ? 'Mise complète' : 'Complète la semaine',
+          onTap: () => Navigator.pop(ctx, 'tout'),
+        ),
+        ActionTile(
+          icon: Icons.timelapse_rounded,
+          color: AppColors.warning,
+          title: 'Autre montant',
+          subtitle: 'Le membre verse moins que sa mise',
+          onTap: () => Navigator.pop(ctx, 'partiel'),
+        ),
+      ]),
+    );
+    if (choix == 'tout') await _encaisser(m);
+    if (choix == 'partiel') await _autreMontant(m);
+  }
+
   Future<void> _autreMontant(Membre m) async {
     final reste = m.montantCotisation - _store.montantPartiel(m.id, _sem);
     final montant = await showFormSheet<int>(
@@ -325,7 +352,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
         const Row(children: [
           Icon(Icons.touch_app_outlined, size: 14, color: AppColors.textMuted),
           SizedBox(width: 6),
-          Text('Appui long sur « Encaisser » pour un montant partiel',
+          Text('Touchez un membre pour encaisser un autre montant',
               style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ]),
         if (tontines.isNotEmpty) ...[
@@ -364,6 +391,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
 
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      onTap: paye || enCours ? null : () => _choixMontant(m),
       child: Row(children: [
         InitialsAvatar(name: m.nom, size: 42),
         const SizedBox(width: 12),
@@ -417,11 +445,10 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
                       width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
               : paye
                   ? _PaidChip(onTap: () => _confirmerAnnulation(m))
-                  : GestureDetector(
-                      // Appui long : encaisser un montant inférieur à la mise.
-                      onLongPress: () => _autreMontant(m),
-                      child: FilledButton(
+                  : FilledButton(
                         onPressed: () => _encaisser(m),
+                        // Appui long : encaisser un montant inférieur à la mise.
+                        onLongPress: () => _autreMontant(m),
                         style: FilledButton.styleFrom(
                           backgroundColor: partiel ? AppColors.warning : AppColors.navy,
                           minimumSize: const Size(108, 36),
@@ -433,7 +460,6 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
                             ? 'Compléter ${_fmt.format(m.montantCotisation - verse)}'
                             : 'Encaisser'),
                       ),
-                    ),
         ),
       ]),
     );
