@@ -730,3 +730,92 @@ class _NavButton extends StatelessWidget {
     );
   }
 }
+
+/// Demande un motif (3 caractères minimum). Renvoie null si l'utilisateur renonce.
+Future<String?> showMotifDialog(
+  BuildContext context, {
+  required String title,
+  String? message,
+  String confirmLabel = 'Valider',
+  bool danger = false,
+}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _MotifDialog(
+          title: title, message: message, confirmLabel: confirmLabel, danger: danger),
+    );
+
+// Le contrôleur vit avec la fenêtre : le libérer avant la fin de l'animation de fermeture plante.
+class _MotifDialog extends StatefulWidget {
+  final String title;
+  final String? message;
+  final String confirmLabel;
+  final bool danger;
+  const _MotifDialog(
+      {required this.title, this.message, required this.confirmLabel, required this.danger});
+
+  @override
+  State<_MotifDialog> createState() => _MotifDialogState();
+}
+
+class _MotifDialogState extends State<_MotifDialog> {
+  final _ctrl = TextEditingController();
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _valider() {
+    final motif = _ctrl.text.trim();
+    if (motif.length < 3) {
+      setState(() => _erreur = 'Indiquez un motif d\'au moins 3 caractères.');
+      return;
+    }
+    Navigator.pop(context, motif);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        icon: IconBadge(
+            icon: Icons.edit_note_rounded,
+            color: widget.danger ? AppColors.danger : AppColors.navy,
+            size: 52),
+        title: Text(widget.title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (widget.message != null) ...[
+            Text(widget.message!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4)),
+            const SizedBox(height: 16),
+          ],
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _valider(),
+            onChanged: (_) {
+              if (_erreur != null) setState(() => _erreur = null);
+            },
+            decoration: InputDecoration(
+              labelText: 'Motif',
+              hintText: 'Ex. : erreur de membre',
+              errorText: _erreur,
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Retour')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: widget.danger ? AppColors.danger : AppColors.navy,
+                minimumSize: const Size(0, 44)),
+            onPressed: _valider,
+            child: Text(widget.confirmLabel),
+          ),
+        ],
+      );
+}

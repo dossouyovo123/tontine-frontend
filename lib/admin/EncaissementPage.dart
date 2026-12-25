@@ -123,53 +123,41 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       _snack('Encaissement de ${m.nom} annulé');
     } on ApiException catch (e) {
       _snack(e.firstError ?? e.message, error: true);
+    } catch (_) {
+      _snack('Impossible de joindre le serveur.', error: true);
     } finally {
       if (mounted) setState(() => _enCours.remove(m.id));
     }
   }
 
   Future<void> _confirmerAnnulation(Membre m) async {
-    final ctrl = TextEditingController();
-    final principal = ApiService().estPrincipal;
+    final texte = '${m.nom} · semaine $_sem. La semaine repassera en « à encaisser ».';
+    if (ApiService().estPrincipal) {
+      final motif = await showMotifDialog(context,
+          title: 'Annuler le paiement', message: texte, confirmLabel: 'Annuler le paiement', danger: true);
+      if (motif != null) await _annuler(m, _sem, motif: motif);
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const IconBadge(icon: Icons.undo_rounded, color: AppColors.danger, size: 52),
         title: const Text('Annuler le paiement'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(
-            '${m.nom} · semaine $_sem. La semaine repassera en « à encaisser ».',
+        content: Text(texte,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
-          ),
-          if (principal) ...[
-            const SizedBox(height: 16),
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Motif (obligatoire)',
-                helperText: 'Au moins 3 caractères.',
-              ),
-            ),
-          ],
-        ]),
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Retour')),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: AppColors.danger, minimumSize: const Size(0, 44)),
-            onPressed: () {
-              if (!principal || ctrl.text.trim().length >= 3) Navigator.pop(ctx, true);
-            },
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Annuler le paiement'),
           ),
         ],
       ),
     );
-    final motif = ctrl.text.trim();
-    ctrl.dispose();
-    if (ok == true) await _annuler(m, _sem, motif: motif);
+    if (ok == true) await _annuler(m, _sem);
   }
 
   void _snack(String msg, {bool error = false}) {

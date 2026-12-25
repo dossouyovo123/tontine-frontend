@@ -167,33 +167,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
   /// Motif obligatoire pour le principal ; '' pour un secondaire ; null si abandon.
   Future<String?> _motifAnnulation() async {
     if (!ApiService().estPrincipal) return '';
-    final ctrl = TextEditingController();
-    final motif = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Motif de l'annulation"),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Ex. : erreur de membre',
-            helperText: 'Au moins 3 caractères.',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Retour')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () {
-              if (ctrl.text.trim().length >= 3) Navigator.pop(ctx, ctrl.text.trim());
-            },
-            child: const Text('Valider'),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    return motif;
+    return showMotifDialog(context, title: "Motif de l'annulation", danger: true);
   }
 
   // WhatsApp
