@@ -912,20 +912,27 @@ class _CarteBilan extends StatelessWidget {
         libelle: 'Cotisations',
         montant: cotisations,
         couleur: AppColors.success,
+        icone: Icons.south_west_rounded,
       ),
       (
         libelle: 'Sanctions payées',
         montant: sanctions,
-        couleur: AppColors.gold,
+        couleur: AppColors.warning,
+        icone: Icons.gavel_rounded,
       ),
       (
         libelle: 'Distributions',
         montant: distributions,
         couleur: AppColors.navy,
+        icone: Icons.north_east_rounded,
       ),
-      (libelle: 'Dépenses', montant: depenses, couleur: AppColors.danger),
+      (
+        libelle: 'Dépenses',
+        montant: depenses,
+        couleur: AppColors.danger,
+        icone: Icons.receipt_long_rounded,
+      ),
     ];
-    final somme = postes.fold<int>(0, (a, p) => a + p.montant);
     return _Carte(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       child: Column(
@@ -952,55 +959,6 @@ class _CarteBilan extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _Flux(
-                  libelle: 'Encaissé',
-                  detail: 'cotisations + sanctions',
-                  montant: cotisations + sanctions,
-                  entree: true,
-                ),
-              ),
-              Container(width: 1, height: 40, color: AppColors.border),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _Flux(
-                  libelle: 'Décaissé',
-                  detail: 'distributions + dépenses',
-                  montant: distributions + depenses,
-                  entree: false,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: SizedBox(
-              height: 8,
-              child:
-                  somme == 0
-                      ? Container(color: AppColors.background)
-                      : Row(
-                        children: [
-                          for (final p in postes)
-                            if (p.montant > 0)
-                              Expanded(
-                                flex: math.max(
-                                  1,
-                                  (p.montant * 1000 / somme).round(),
-                                ),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 2),
-                                  color: p.couleur,
-                                ),
-                              ),
-                        ],
-                      ),
-            ),
-          ),
           const SizedBox(height: 14),
           for (var i = 0; i < postes.length; i += 2)
             Padding(
@@ -1008,12 +966,11 @@ class _CarteBilan extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(child: _Legende(poste: postes[i])),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(child: _Legende(poste: postes[i + 1])),
                 ],
               ),
             ),
-          const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(
@@ -1055,110 +1012,43 @@ class _CarteBilan extends StatelessWidget {
   }
 }
 
-class _Flux extends StatelessWidget {
-  final String libelle, detail;
-  final int montant;
-  final bool entree;
-  const _Flux({
-    required this.libelle,
-    required this.detail,
-    required this.montant,
-    required this.entree,
-  });
+class _Legende extends StatelessWidget {
+  final ({String libelle, int montant, Color couleur, IconData icone}) poste;
+  const _Legende({required this.poste});
 
   @override
-  Widget build(BuildContext context) {
-    final couleur = entree ? AppColors.success : AppColors.danger;
-    return Column(
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: poste.couleur.withValues(alpha: 0.06),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(
-              entree
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              size: 14,
-              color: couleur,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              libelle,
-              style: TextStyle(
-                fontSize: 12,
-                color: couleur,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
+        Icon(poste.icone, size: 18, color: poste.couleur),
+        const SizedBox(height: 10),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            DashboardContent.f(montant),
+            DashboardContent.f(poste.montant),
             style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
+              fontSize: 16,
               color: AppColors.text,
-              letterSpacing: -0.3,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
             ),
           ),
         ),
+        const SizedBox(height: 2),
         Text(
-          detail,
+          poste.libelle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+          style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
         ),
       ],
-    );
-  }
-}
-
-class _Legende extends StatelessWidget {
-  final ({String libelle, int montant, Color couleur}) poste;
-  const _Legende({required this.poste});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(
-          color: poste.couleur,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              poste.libelle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AppColors.textMuted,
-              ),
-            ),
-            Text(
-              DashboardContent.f(poste.montant),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.text,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ],
+    ),
   );
 }
