@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
@@ -151,9 +152,10 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
         child: RefreshIndicator(
+          edgeOffset: MediaQuery.paddingOf(context).top,
           color: AppColors.navy,
           onRefresh: _rafraichir,
           child: _isLoading && _data == null
