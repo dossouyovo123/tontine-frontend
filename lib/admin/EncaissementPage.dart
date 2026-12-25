@@ -93,7 +93,10 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       final id = res['id'] as int?;
       if (id != null) _store.saveCotisationId(m.id, sem, id);
       _store.encaisserLocal(m.id, sem);
-      _snackAnnulable('${m.nom} · ${_fmt.format(m.montantCotisation)} F encaissés',
+      final prelevement = (res['prelevement'] as Map?)?['montant'] as int?;
+      _snackAnnulable(
+          '${m.nom} · ${_fmt.format(m.montantCotisation)} F encaissés'
+          '${prelevement != null ? ' · prélèvement de ${_fmt.format(prelevement)} F' : ''}',
           () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
     } on ApiException catch (e) {
       if (e.statusCode == 409) {

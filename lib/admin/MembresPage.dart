@@ -594,6 +594,39 @@ class _MembreRow extends StatelessWidget {
 }
 
 /// Encadré d'information teinté (alerte, rappel de règle).
+class _PrelevementBadge extends StatelessWidget {
+  final Map prelevement;
+  const _PrelevementBadge({required this.prelevement});
+
+  @override
+  Widget build(BuildContext context) {
+    final montant = NumberFormat('#,###', 'fr_FR').format(prelevement['montant'] ?? 0);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.verified_rounded, color: AppColors.gold, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text('Prélèvement de l\'année effectué',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('$montant F',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.text)),
+          if (prelevement['date'] != null)
+            Text('le ${prelevement['date']}',
+                style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+        ]),
+      ]),
+    );
+  }
+}
+
 class _Notice extends StatelessWidget {
   final Color color;
   final IconData icon;
@@ -1467,6 +1500,10 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
             ),
           ),
         ),
+        if (_data?['prelevement'] is Map) ...[
+          const SizedBox(height: 12),
+          _PrelevementBadge(prelevement: _data!['prelevement'] as Map),
+        ],
         if (m.aAbandonne) ...[
           const SizedBox(height: 12),
           _Notice(
