@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
@@ -210,4 +212,49 @@ class _Recu extends StatelessWidget {
       ],
     ]);
   }
+}
+
+
+/// Bloc « reçu » pour le PDF : phrase, signature du membre, date et admin qui a remis l'argent.
+pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
+  final nom = (d['membre']?['nom'] ?? '').toString();
+  final signature = d['signature'] as String?;
+  return pw.Container(
+    margin: const pw.EdgeInsets.only(top: 10),
+    padding: const pw.EdgeInsets.all(12),
+    decoration: pw.BoxDecoration(
+      border: pw.Border.all(color: PdfColors.grey400),
+      borderRadius: pw.BorderRadius.circular(6),
+    ),
+    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Text('Reçu du ${d['date_distribution'] ?? ''} · ${_fmt.format(d['montant'] ?? 0)} F CFA',
+          style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 6),
+      pw.Text((d['recu'] as String?) ?? phraseRecu(nom),
+          style: pw.TextStyle(fontSize: 10, fontStyle: pw.FontStyle.italic, lineSpacing: 2)),
+      pw.SizedBox(height: 8),
+      if (signature != null && signature.startsWith('data:image/png;base64,'))
+        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+          pw.Container(
+            width: 180,
+            height: 70,
+            decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
+            child: pw.Image(pw.MemoryImage(base64Decode(signature.substring(22))), fit: pw.BoxFit.contain),
+          ),
+          pw.SizedBox(width: 12),
+          pw.Expanded(
+            child: pw.Text(
+                [
+                  'Signature de $nom',
+                  if (d['signee_le'] != null) 'le ${d['signee_le']}',
+                  if (d['remis_par'] != null) 'remis par ${d['remis_par']}',
+                ].join(' · '),
+                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+          ),
+        ])
+      else
+        pw.Text('Non signée (distribution enregistrée avant la signature électronique).',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+    ]),
+  );
 }

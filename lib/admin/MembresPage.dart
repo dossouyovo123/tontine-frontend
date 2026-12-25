@@ -791,6 +791,15 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
 
     final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
     final totalSanctions = _sanctions.fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
+    // Les images de signature ne sont servies qu'au principal, distribution par distribution.
+    final recus = (type == 'complet' || type == 'distributions') && ApiService().estPrincipal
+        ? await Future.wait(_distributions
+            .where((d) => d['signee'] == true && d['id'] is int)
+            .map((d) => ApiService()
+                .getDistribution(d['id'] as int)
+                .then<Map<String, dynamic>?>((r) => r)
+                .catchError((_) => null)))
+        : <Map<String, dynamic>?>[];
     final nbSemPayees    = _cotisationsPayees.length;
     final nbSemImpayes   = _cotisationsImpayes.length;
     final totalPayeReel  = _totalCotisPaye;
@@ -1016,12 +1025,13 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
           _pdfSectionTitle('DISTRIBUTIONS', PdfColors.green700),
           pw.SizedBox(height: 6),
           _pdfTable(
-            headers: ['Date', 'Note', 'Montant'],
+            headers: ['Date', 'Note', 'Montant', 'Signature'],
             rows: _distributions
                 .map((d) => [
               d['date_distribution']?.toString() ?? '—',
-              d['note']?.toString() ?? '—',
+              (d['note'] as String?)?.isNotEmpty == true ? d['note'].toString() : '—',
               '${fmt.format(d['montant'] ?? 0)} CFA',
+              d['signee'] == true ? 'Signée' : 'Non signée',
             ])
                 .toList(),
           ),
@@ -1030,6 +1040,11 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               'TOTAL DISTRIBUTIONS',
               '${fmt.format(totalDistrib)} CFA',
               PdfColors.green800, PdfColors.green50, PdfColors.green200),
+          if (recus.any((r) => r != null)) ...[
+            pw.SizedBox(height: 16),
+            _pdfSectionTitle('REÇUS SIGNÉS', PdfColors.green700),
+            for (final r in recus.whereType<Map<String, dynamic>>()) pdfRecuDistribution(r),
+          ],
         ],
 
         // ─ Sanctions ────────────────────────────────────────
