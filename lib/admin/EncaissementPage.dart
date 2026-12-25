@@ -95,10 +95,12 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       if (id != null) _store.saveCotisationId(m.id, sem, id);
       _store.appliquerVersement(m.id, sem, res);
       final reste = res['reste'] as int? ?? 0;
+      final prelevement = (res['prelevement'] as Map?)?['montant'] as int?;
       _snackAnnulable(
-          reste > 0
-              ? '${m.nom} · ${_fmt.format(verse)} F versés · reste ${_fmt.format(reste)} F'
-              : '${m.nom} · ${_fmt.format(verse)} F encaissés',
+          (reste > 0
+                  ? '${m.nom} · ${_fmt.format(verse)} F versés · reste ${_fmt.format(reste)} F'
+                  : '${m.nom} · ${_fmt.format(verse)} F encaissés') +
+              (prelevement != null ? ' · prélèvement de ${_fmt.format(prelevement)} F' : ''),
           () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
     } on ApiException catch (e) {
       if (e.statusCode == 409) {
