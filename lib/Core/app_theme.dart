@@ -108,7 +108,9 @@ class AppTheme {
         selectedColor: AppColors.navy,
         side: const BorderSide(color: AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w500),
+        // Sans couleur explicite, Flutter peint le texte des puces en blanc.
+        labelStyle: const TextStyle(fontWeight: FontWeight.w500, color: AppColors.text),
+        secondaryLabelStyle: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,

@@ -671,6 +671,11 @@ class _MontantFormState extends State<_MontantForm> {
           for (final e in _raccourcis.entries)
             ActionChip(
               label: Text(e.value),
+              backgroundColor: e.key > widget.reste ? AppColors.gold.withValues(alpha: 0.12) : null,
+              side: e.key > widget.reste ? BorderSide(color: AppColors.gold.withValues(alpha: 0.6)) : null,
+              avatar: e.key > widget.reste
+                  ? const Icon(Icons.fast_forward_rounded, size: 16, color: AppColors.gold)
+                  : null,
               onPressed: () => setState(() {
                 _ctrl.text = '${e.key}';
                 _erreur = null;
