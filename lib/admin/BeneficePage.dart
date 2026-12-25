@@ -11,6 +11,9 @@ class BeneficePage extends StatefulWidget {
   State<BeneficePage> createState() => _BeneficePageState();
 }
 
+/// Premier cycle où le serveur prélève au premier paiement.
+const kPremierCycleAuto = 2026;
+
 class _BeneficePageState extends State<BeneficePage> {
   static final _fmt = NumberFormat('#,###', 'fr_FR');
   static final int _anneeCourante = DateTime.now().year;
@@ -145,8 +148,8 @@ class _BeneficePageState extends State<BeneficePage> {
         value: _isLoading && _data == null ? '...' : '${_fmt.format(total)} CFA',
         caption: '$nb membre${nb == 1 ? '' : 's'} prélevé${nb == 1 ? '' : 's'}',
         icon: Icons.account_balance_outlined,
-        // Le calcul ne vise que l'année en cours, comme avant l'ajout du sélecteur.
-        footer: _annee == _anneeCourante
+        // Depuis 2026 le prélèvement se fait au premier paiement : le calcul manuel ne sert plus.
+        footer: _annee == _anneeCourante && _annee < kPremierCycleAuto
             ? SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -201,8 +204,8 @@ class _BeneficePageState extends State<BeneficePage> {
           child: EmptyState(
             icon: Icons.savings_outlined,
             title: 'Aucun prélèvement en $_annee',
-            message: _annee == _anneeCourante
-                ? 'Appuyez sur « Calculer les bénéfices » après la semaine 52.'
+            message: _annee >= kPremierCycleAuto
+                ? 'Chaque membre est prélevé automatiquement à son premier paiement.'
                 : 'Aucun bénéfice n\'a été enregistré pour cet exercice.',
           ),
         )
