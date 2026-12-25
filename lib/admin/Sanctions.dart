@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
+import '../Core/app_theme.dart';
+import '../Core/ui_kit.dart';
 
 class SanctionsPage extends StatefulWidget {
   const SanctionsPage({super.key});
@@ -11,20 +13,19 @@ class SanctionsPage extends StatefulWidget {
 class _SanctionsPageState extends State<SanctionsPage> {
   Membre? _selectedMembre;
   String? _selectedMotif;
-  bool    _isSaving   = false;
+  bool _isSaving = false;
   final _noteCtrl = TextEditingController();
 
   List<Map<String, dynamic>> _sanctions = [];
-  bool    _isLoading = true;
+  bool _isLoading = true;
   String? _error;
 
-  static const Color _redDark = Color(0xFFB71C1C);
-  static const Color _bg      = Color(0xFFF5F6F8);
+  static final _fmt = NumberFormat('#,###', 'fr_FR');
 
   final List<Map<String, dynamic>> _motifs = [
-    {'label': 'Absence non justifiée', 'api_key': 'absence_non_justifiee', 'montant': kSanctionAbsence, 'icon': Icons.person_off_rounded,    'color': Colors.red},
-    {'label': 'Retard réunion',         'api_key': 'retard_reunion',        'montant': kSanctionRetard,  'icon': Icons.access_time_rounded,    'color': Colors.orange},
-    {'label': 'Retard cotisation',      'api_key': 'retard_cotisation',     'montant': kSanctionRetard,  'icon': Icons.monetization_on_rounded,'color': Colors.deepOrange},
+    {'label': 'Absence non justifiée', 'api_key': 'absence_non_justifiee', 'montant': kSanctionAbsence, 'icon': Icons.person_off_outlined},
+    {'label': 'Retard réunion', 'api_key': 'retard_reunion', 'montant': kSanctionRetard, 'icon': Icons.schedule_rounded},
+    {'label': 'Retard cotisation', 'api_key': 'retard_cotisation', 'montant': kSanctionRetard, 'icon': Icons.event_busy_outlined},
   ];
 
   @override
@@ -42,7 +43,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
   Future<void> _chargerSanctions() async {
     setState(() { _isLoading = true; _error = null; });
     try {
-      final res  = await ApiService().getSanctions();
+      final res = await ApiService().getSanctions();
       final data = (res['data'] as List?) ?? (res as List?) ?? [];
       setState(() => _sanctions = data.cast<Map<String, dynamic>>());
     } on ApiException catch (e) {
@@ -60,35 +61,40 @@ class _SanctionsPageState extends State<SanctionsPage> {
         orElse: () => {'montant': 0})['montant'] as int;
   }
 
+  int get _encaisse => _sanctions
+      .where((s) => s['statut'] == 'paye')
+      .fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
+
+  int get _attente => _sanctions
+      .where((s) => s['statut'] != 'paye')
+      .fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
+
   Future<void> _appliquerSanction() async {
-    // ✅ Ferme le clavier avant tout
     FocusScope.of(context).unfocus();
     if (_selectedMembre == null || _selectedMotif == null) return;
 
-    final fmt        = NumberFormat('#,###', 'fr_FR');
     final motifLabel = _motifs.firstWhere((m) => m['api_key'] == _selectedMotif)['label'] as String;
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(children: [
-          Icon(Icons.gavel_rounded, color: _redDark),
-          SizedBox(width: 10), Text('Confirmer'),
-        ]),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          _dRow('Membre',  _selectedMembre!.nom),
-          _dRow('Motif',   motifLabel),
-          _dRow('Montant', '${fmt.format(_montantDuMotif)} CFA'),
-          _dRow('Date',    DateFormat('dd/MM/yyyy').format(DateTime.now())),
-        ]),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirmer la sanction'),
+        content: AppCard(
+          color: AppColors.background,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _DetailRow(label: 'Membre', value: _selectedMembre!.nom),
+            _DetailRow(label: 'Motif', value: motifLabel),
+            _DetailRow(label: 'Montant', value: '${_fmt.format(_montantDuMotif)} CFA'),
+            _DetailRow(label: 'Date', value: DateFormat('dd/MM/yyyy').format(DateTime.now())),
+          ]),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('ANNULER')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _redDark,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('CONFIRMER', style: TextStyle(color: Colors.white)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Appliquer'),
           ),
         ],
       ),
@@ -99,17 +105,17 @@ class _SanctionsPageState extends State<SanctionsPage> {
     try {
       await ApiService().creerSanction(
         membreId: _selectedMembre!.id,
-        motif:    _selectedMotif!,
-        notes:    _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
+        motif: _selectedMotif!,
+        notes: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
       );
-      _showSnack('Sanction de ${fmt.format(_montantDuMotif)} CFA enregistrée', _redDark);
+      if (mounted) showAppSnack(context, 'Sanction de ${_fmt.format(_montantDuMotif)} CFA enregistrée.');
       setState(() { _selectedMembre = null; _selectedMotif = null; });
       _noteCtrl.clear();
       await _chargerSanctions();
     } on ApiException catch (e) {
-      _showSnack(e.firstError ?? e.message, Colors.red);
+      if (mounted) showAppSnack(context, e.firstError ?? e.message, error: true);
     } catch (_) {
-      _showSnack('Erreur réseau', Colors.red);
+      if (mounted) showAppSnack(context, 'Erreur réseau', error: true);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -117,19 +123,18 @@ class _SanctionsPageState extends State<SanctionsPage> {
 
   Future<void> _marquerPaye(Map<String, dynamic> s) async {
     final nom = s['membre']?['nom'] ?? '—';
-    final ok  = await showDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Sanction payée ?'),
-        content: Text('$nom a réglé sa sanction ?'),
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sanction réglée ?'),
+        content: Text('Confirmez que $nom a réglé sa sanction.',
+            style: const TextStyle(color: AppColors.textMuted, height: 1.4)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('NON')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('OUI, CONFIRMER', style: TextStyle(color: Colors.white)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Non')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.success, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Oui, confirmer'),
           ),
         ],
       ),
@@ -138,149 +143,59 @@ class _SanctionsPageState extends State<SanctionsPage> {
     try {
       await ApiService().marquerSanctionPayee(s['id'] as int);
       setState(() => s['statut'] = 'paye');
-      _showSnack('Sanction marquée comme payée ✓', Colors.green);
+      if (mounted) showAppSnack(context, 'Sanction marquée comme payée.');
     } on ApiException catch (e) {
-      _showSnack(e.message, Colors.red);
+      if (mounted) showAppSnack(context, e.message, error: true);
     }
   }
 
-  void _showSnack(String msg, Color color) => ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: color, behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-  );
-
-  // ── Picker membre ─────────────────────────────────────────
-  void _showMemberPicker() {
-    // ✅ Ferme le clavier avant d'ouvrir le picker
+  Future<void> _showMemberPicker() async {
     FocusScope.of(context).unfocus();
-    String filter = '';
-
-    showModalBottomSheet(
+    final m = await showModalBottomSheet<Membre>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(builder: (ctx2, setModal) {
-        final store    = TontineStore();
-        final membres  = store.membres.where((m) => m.isActive && !m.aAbandonne).toList();
-        final filtered = membres.where((m) =>
-        m.nom.toLowerCase().contains(filter.toLowerCase()) ||
-            m.numRegistre.toString().contains(filter)).toList();
-
-        return Padding(
-          // ✅ Le bottom sheet remonte avec le clavier interne
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: Container(
-            height: MediaQuery.of(context).size.height * 0.7,
-            decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-            child: Column(children: [
-              const SizedBox(height: 12),
-              Container(width: 40, height: 4,
-                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10))),
-              const Padding(padding: EdgeInsets.all(16),
-                  child: Text('Sanctionner un membre',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: TextField(
-                  autofocus: true,
-                  onChanged: (v) => setModal(() => filter = v),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search, color: _redDark),
-                    hintText: 'Rechercher...',
-                    filled: true, fillColor: Colors.grey.shade50,
-                    isDense: true,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                    enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: Colors.grey.shade200)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (store.isLoading)
-                const Expanded(child: Center(child: CircularProgressIndicator()))
-              else if (filtered.isEmpty)
-                Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.search_off, size: 48, color: Colors.grey.shade300),
-                  const SizedBox(height: 8),
-                  Text('Aucun membre trouvé', style: TextStyle(color: Colors.grey.shade400)),
-                ])))
-              else
-                Expanded(child: ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: Colors.grey.shade100),
-                  itemBuilder: (_, i) {
-                    final m = filtered[i];
-                    return ListTile(
-                      leading: CircleAvatar(backgroundColor: Colors.red.shade50,
-                          child: Text(m.nom[0],
-                              style: TextStyle(color: _redDark, fontWeight: FontWeight.bold))),
-                      title: Text(m.nom, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('#${m.numRegistre} • ${m.profession}',
-                          style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
-                      onTap: () { setState(() => _selectedMembre = m); Navigator.pop(context); },
-                    );
-                  },
-                )),
-            ]),
-          ),
-        );
-      }),
+      useSafeArea: true,
+      builder: (_) => const _MembrePickerSheet(),
     );
+    if (m != null) setState(() => _selectedMembre = m);
   }
 
-  // ══════════════════════════════════════════════════════════
-  // BUILD
-  // ══════════════════════════════════════════════════════════
   @override
   Widget build(BuildContext context) {
-    // ✅ GestureDetector : tape partout → ferme le clavier
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        backgroundColor: _bg,
-        // ✅ CRITIQUE : le clavier ne pousse plus le contenu
         resizeToAvoidBottomInset: false,
-        appBar: AppBar(
-          title: const Text('Gestion des Sanctions',
-              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-          backgroundColor: _redDark,
-          centerTitle: true, elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-            onPressed: () => Navigator.pop(context),
-          ),
+        appBar: AppTopBar(
+          title: 'Sanctions',
+          subtitle: 'Amendes et règlements',
           actions: [
-            IconButton(icon: const Icon(Icons.refresh, color: Colors.white),
-                onPressed: _chargerSanctions),
+            AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _chargerSanctions),
           ],
-          shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
         ),
-        // ✅ Scroll global — padding bas dynamique selon clavier
         body: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            left: 16, right: 16, top: 16,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          // ✅ Glisser vers le bas ferme le clavier
+          padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.of(context).viewInsets.bottom + 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _buildBareme(),
-            const SizedBox(height: 16),
-            _sectionTitle('Appliquer une sanction', Icons.gavel_rounded),
-            const SizedBox(height: 10),
-            _buildFormulaire(),
-            const SizedBox(height: 24),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              _sectionTitle('Historique sanctions', Icons.history_rounded),
-              _buildResumeStats(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SectionLabel('Synthèse'),
+            StatGrid(children: [
+              StatTile(
+                  label: 'Encaissé',
+                  value: '${_fmt.format(_encaisse)} CFA',
+                  icon: Icons.check_circle_outline_rounded,
+                  color: AppColors.success),
+              StatTile(
+                  label: 'En attente',
+                  value: '${_fmt.format(_attente)} CFA',
+                  icon: Icons.hourglass_empty_rounded,
+                  color: AppColors.warning),
             ]),
-            const SizedBox(height: 8),
+            const SectionLabel('Appliquer une sanction'),
+            _buildFormulaire(),
+            SectionLabel('Historique',
+                trailing: Text('${_sanctions.length}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
             _buildHistorique(),
           ]),
         ),
@@ -288,279 +203,327 @@ class _SanctionsPageState extends State<SanctionsPage> {
     );
   }
 
-  Widget _buildBareme() {
-    final fmt = NumberFormat('#,###', 'fr_FR');
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFFFF3E0), Color(0xFFFFF8F5)]),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.orange.shade200),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.info_rounded, color: Colors.orange.shade700, size: 18),
-          const SizedBox(width: 8),
-          Text('Barème des sanctions',
-              style: TextStyle(color: Colors.orange.shade800, fontWeight: FontWeight.bold, fontSize: 13)),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: _motifs.map((m) => Expanded(child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
-          child: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: (m['color'] as Color).withOpacity(0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: (m['color'] as Color).withOpacity(0.25)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(m['icon'] as IconData, color: m['color'] as Color, size: 18),
-              const SizedBox(height: 4),
-              Text(m['label'].toString().split(' ').first,
-                  style: TextStyle(color: m['color'] as Color, fontSize: 10, fontWeight: FontWeight.bold)),
-              Text('${fmt.format(m['montant'])} CFA',
-                  style: TextStyle(color: m['color'] as Color, fontSize: 12, fontWeight: FontWeight.w900)),
-            ]),
-          ),
-        ))).toList()),
-      ]),
-    );
-  }
-
   Widget _buildFormulaire() {
-    final fmt = NumberFormat('#,###', 'fr_FR');
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white, borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-        _formLabel('Membre sanctionné'),
-        GestureDetector(
+    final m = _selectedMembre;
+    final pret = _selectedMembre != null && _selectedMotif != null;
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppCard(
           onTap: _showMemberPicker,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _selectedMembre != null ? _redDark : Colors.grey.shade300),
-              color: const Color(0xFFF5F6F8),
+          borderColor: m != null ? AppColors.navy : AppColors.border,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            if (m != null)
+              InitialsAvatar(name: m.nom, size: 38)
+            else
+              const IconBadge(icon: Icons.person_search_rounded, color: AppColors.textMuted, size: 38),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(m?.nom ?? 'Choisir le membre',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: m != null ? FontWeight.w600 : FontWeight.w400,
+                      color: m != null ? AppColors.text : AppColors.textMuted)),
             ),
-            child: Row(children: [
-              Icon(Icons.person_search_rounded, color: _selectedMembre != null ? _redDark : Colors.grey),
-              const SizedBox(width: 10),
-              Expanded(child: Text(
-                _selectedMembre?.nom ?? 'Choisir le membre...',
-                style: TextStyle(
-                  color: _selectedMembre != null ? Colors.black : Colors.grey.shade600,
-                  fontWeight: _selectedMembre != null ? FontWeight.bold : FontWeight.normal, fontSize: 15,
-                ),
-              )),
-              const Icon(Icons.arrow_drop_down),
-            ]),
-          ),
+            const Icon(Icons.unfold_more_rounded, color: AppColors.textMuted, size: 20),
+          ]),
         ),
         const SizedBox(height: 16),
-
-        _formLabel('Motif de sanction'),
-        ..._motifs.map((motif) {
-          final isSelected = _selectedMotif == motif['api_key'];
-          final Color mc   = motif['color'] as Color;
-          return GestureDetector(
+        const Text('Motif',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+        const SizedBox(height: 8),
+        for (final motif in _motifs) ...[
+          _MotifOption(
+            label: motif['label'] as String,
+            icon: motif['icon'] as IconData,
+            montant: '${_fmt.format(motif['montant'])} CFA',
+            selected: _selectedMotif == motif['api_key'],
             onTap: () => setState(() => _selectedMotif = motif['api_key'] as String),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: isSelected ? mc.withOpacity(0.1) : const Color(0xFFF5F6F8),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: isSelected ? mc : Colors.grey.shade200, width: isSelected ? 2 : 1),
-              ),
-              child: Row(children: [
-                Icon(motif['icon'] as IconData, color: isSelected ? mc : Colors.grey, size: 20),
-                const SizedBox(width: 12),
-                Expanded(child: Text(motif['label'].toString(),
-                    style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? mc : Colors.black87, fontSize: 13))),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: mc.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-                  child: Text('${fmt.format(motif['montant'])} CFA',
-                      style: TextStyle(color: mc, fontWeight: FontWeight.bold, fontSize: 12)),
-                ),
-              ]),
-            ),
-          );
-        }),
-
-        if (_selectedMotif != null) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade200)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Row(children: [
-                Icon(Icons.receipt_rounded, color: Colors.red, size: 18),
-                SizedBox(width: 8),
-                Text('Montant :', style: TextStyle(fontWeight: FontWeight.w500)),
-              ]),
-              Text('${fmt.format(_montantDuMotif)} CFA',
-                  style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w900, fontSize: 16)),
-            ]),
           ),
+          const SizedBox(height: 8),
         ],
-
-        const SizedBox(height: 16),
-
-        // ✅ Note : textInputAction.done + unfocus au Done
-        _formLabel('Note (optionnel)'),
+        const SizedBox(height: 8),
         TextField(
           controller: _noteCtrl,
           textInputAction: TextInputAction.done,
           onEditingComplete: () => FocusScope.of(context).unfocus(),
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.notes_rounded, color: _redDark, size: 20),
-            hintText: 'Commentaire...',
-            filled: true, fillColor: const Color(0xFFF5F6F8),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey.shade300)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _redDark, width: 2)),
+          decoration: const InputDecoration(
+            labelText: 'Note (facultatif)',
+            hintText: 'Commentaire',
+            prefixIcon: Icon(Icons.notes_rounded),
           ),
         ),
-
-        const SizedBox(height: 24),
-
-        SizedBox(
-          width: double.infinity, height: 54,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: (_selectedMembre != null && _selectedMotif != null) ? _redDark : Colors.grey.shade400,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: (_selectedMembre == null || _selectedMotif == null || _isSaving) ? null : _appliquerSanction,
-            icon: _isSaving
-                ? const SizedBox(width: 18, height: 18,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Icon(Icons.gavel_rounded, color: Colors.white),
-            label: Text(_isSaving ? 'Enregistrement...' : 'Appliquer',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-          ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: (!pret || _isSaving) ? null : _appliquerSanction,
+          icon: _isSaving
+              ? const SizedBox(
+                  width: 18, height: 18,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : const Icon(Icons.gavel_rounded, size: 18),
+          label: Text(_isSaving
+              ? 'Enregistrement...'
+              : _selectedMotif == null
+                  ? 'Appliquer'
+                  : 'Appliquer · ${_fmt.format(_montantDuMotif)} CFA'),
         ),
       ]),
     );
   }
 
-  Widget _buildResumeStats() {
-    final fmt      = NumberFormat('#,###', 'fr_FR');
-    final encaisse = _sanctions.where((s) => s['statut'] == 'paye').fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
-    final attente  = _sanctions.where((s) => s['statut'] != 'paye').fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
-    return Row(children: [
-      _statChip('${fmt.format(encaisse)} CFA', Colors.green),
-      const SizedBox(width: 1),
-      _statChip('${fmt.format(attente)} CFA ', Colors.orange),
-    ]);
-  }
-
-  Widget _statChip(String label, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.25))),
-    child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 10)),
-  );
-
   Widget _buildHistorique() {
-    final fmt = NumberFormat('#,###', 'fr_FR');
-    if (_isLoading) return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
-    if (_error != null) return Center(child: Column(children: [
-      Icon(Icons.wifi_off, size: 40, color: Colors.grey.shade300),
-      const SizedBox(height: 8),
-      Text(_error!, style: TextStyle(color: Colors.grey.shade500)),
-      TextButton(onPressed: _chargerSanctions, child: const Text('Réessayer')),
-    ]));
-    if (_sanctions.isEmpty) return Center(child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(children: [
-        Icon(Icons.gavel_rounded, size: 48, color: Colors.grey.shade300),
-        const SizedBox(height: 8),
-        Text('Aucune sanction', style: TextStyle(color: Colors.grey.shade400)),
-      ]),
-    ));
-
-    return Column(children: _sanctions.map((s) {
-      final nom       = s['membre']?['nom'] ?? '—';
-      final motif     = (s['motif'] as String? ?? '').replaceAll('_', ' ');
-      final montant   = s['montant'] as int? ?? 0;
-      final date      = s['date_sanction'] ?? '';
-      final isPaid    = s['statut'] == 'paye';
-      final isAbsence = motif.toLowerCase().contains('absence');
-
-      return Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 3))]),
-        child: ListTile(
-          onTap: isPaid ? null : () => _marquerPaye(s),
-          leading: CircleAvatar(
-            backgroundColor: (isPaid ? Colors.green : Colors.red).withOpacity(0.1),
-            child: Icon(
-              isPaid ? Icons.check_circle_rounded : isAbsence ? Icons.person_off_rounded : Icons.access_time_rounded,
-              color: isPaid ? Colors.green : Colors.red,
-            ),
-          ),
-          title: Text(nom, style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(motif, style: const TextStyle(fontSize: 12)),
-            Text('Le $date', style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
-            if (!isPaid)
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.shade200)),
-                child: Text('Appuyer pour marquer payé',
-                    style: TextStyle(color: Colors.orange.shade700, fontSize: 10, fontWeight: FontWeight.w500)),
-              ),
-          ]),
-          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${fmt.format(montant)} CFA',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 13)),
-            const SizedBox(height: 2),
-            Text(isPaid ? 'Payé' : 'En attente',
-                style: TextStyle(color: isPaid ? Colors.green : Colors.orange,
-                    fontSize: 10, fontWeight: FontWeight.bold)),
-          ]),
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return AppCard(
+        child: EmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Chargement impossible',
+          message: _error,
+          actionLabel: 'Réessayer',
+          onAction: _chargerSanctions,
         ),
       );
-    }).toList());
+    }
+    if (_sanctions.isEmpty) {
+      return const AppCard(
+        child: EmptyState(
+          icon: Icons.gavel_rounded,
+          title: 'Aucune sanction',
+          message: 'Les amendes appliquées apparaîtront ici.',
+        ),
+      );
+    }
+    return Column(children: [
+      for (final s in _sanctions)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _SanctionRow(
+            sanction: s,
+            onMarquerPaye: s['statut'] == 'paye' ? null : () => _marquerPaye(s),
+          ),
+        ),
+    ]);
   }
+}
 
-  Widget _dRow(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      Text(label, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-      Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-    ]),
-  );
+/// Option de motif sélectionnable, avec son montant.
+class _MotifOption extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final String montant;
+  final bool selected;
+  final VoidCallback onTap;
+  const _MotifOption({
+    required this.label,
+    required this.icon,
+    required this.montant,
+    required this.selected,
+    required this.onTap,
+  });
 
-  Widget _formLabel(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8, left: 2),
-    child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey.shade600, fontSize: 12)),
-  );
+  @override
+  Widget build(BuildContext context) => AppCard(
+        onTap: onTap,
+        color: selected ? AppColors.navy.withValues(alpha: 0.04) : AppColors.surface,
+        borderColor: selected ? AppColors.navy : AppColors.border,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          Icon(icon, size: 20, color: selected ? AppColors.navy : AppColors.textMuted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: AppColors.text)),
+          ),
+          Text(montant,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text)),
+          const SizedBox(width: 12),
+          Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              size: 20, color: selected ? AppColors.navy : AppColors.border),
+        ]),
+      );
+}
 
-  Widget _sectionTitle(String title, IconData icon) => Row(children: [
-    Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: _redDark.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-      child: Icon(icon, color: _redDark, size: 18),
-    ),
-    const SizedBox(width: 10),
-    Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-  ]);
+/// Ligne d'historique d'une sanction ; touchable tant qu'elle n'est pas réglée.
+class _SanctionRow extends StatelessWidget {
+  final Map<String, dynamic> sanction;
+  final VoidCallback? onMarquerPaye;
+  const _SanctionRow({required this.sanction, this.onMarquerPaye});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = sanction;
+    final nom = (s['membre']?['nom'] ?? '—').toString();
+    final motif = (s['motif'] as String? ?? '').replaceAll('_', ' ');
+    final montant = s['montant'] as int? ?? 0;
+    final date = (s['date_sanction'] ?? '').toString();
+    final isPaid = s['statut'] == 'paye';
+
+    return AppCard(
+      onTap: onMarquerPaye,
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        InitialsAvatar(name: nom, size: 42, muted: isPaid),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+            const SizedBox(height: 2),
+            Text('${_capitalize(motif)} · ${_dateFr(date)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            const SizedBox(height: 8),
+            isPaid
+                ? const StatusPill(label: 'Payée', color: AppColors.success, icon: Icons.check_rounded)
+                : const StatusPill(label: 'En attente', color: AppColors.warning, icon: Icons.schedule_rounded),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(NumberFormat('#,###', 'fr_FR').format(montant),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          const Text('CFA',
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted, letterSpacing: 0.8)),
+          if (!isPaid) ...[
+            const SizedBox(height: 8),
+            const Text('Marquer payée',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.navy)),
+          ],
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Feuille de choix d'un membre actif, avec recherche par nom ou registre.
+class _MembrePickerSheet extends StatefulWidget {
+  const _MembrePickerSheet();
+
+  @override
+  State<_MembrePickerSheet> createState() => _MembrePickerSheetState();
+}
+
+class _MembrePickerSheetState extends State<_MembrePickerSheet> {
+  String _filter = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TontineStore();
+    final filtered = store.membres
+        .where((m) => m.isActive && !m.aAbandonne)
+        .where((m) =>
+            m.nom.toLowerCase().contains(_filter.toLowerCase()) ||
+            m.numRegistre.toString().contains(_filter))
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.7,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              width: 40, height: 4,
+              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Text('Sanctionner un membre',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.text)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: TextField(
+              autofocus: true,
+              onChanged: (v) => setState(() => _filter = v),
+              decoration: const InputDecoration(
+                hintText: 'Nom ou n° de registre',
+                prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted),
+                contentPadding: EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: store.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : filtered.isEmpty
+                    ? const EmptyState(icon: Icons.search_off_rounded, title: 'Aucun membre trouvé')
+                    : ListView.separated(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const Divider(indent: 76),
+                        itemBuilder: (_, i) {
+                          final m = filtered[i];
+                          return InkWell(
+                            onTap: () => Navigator.pop(context, m),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                              child: Row(children: [
+                                InitialsAvatar(name: m.nom, size: 42),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(m.nom,
+                                        style: const TextStyle(
+                                            fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+                                    const SizedBox(height: 2),
+                                    Text('N° ${m.numRegistre} · ${m.profession}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                                  ]),
+                                ),
+                              ]),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Ligne libellé / valeur d'un récapitulatif de confirmation.
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _DetailRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.text)),
+          ),
+        ]),
+      );
+}
+
+String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+String _dateFr(String raw) {
+  final d = DateTime.tryParse(raw);
+  return d == null ? raw : DateFormat('d MMM yyyy', 'fr_FR').format(d);
 }

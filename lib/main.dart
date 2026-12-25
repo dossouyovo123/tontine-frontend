@@ -109,48 +109,27 @@ class _MainNavigationState extends State<MainNavigation> {
       ? const [DashboardPage(), MembresPage(), EncaissementPage(), DistributionsPage(), AdminMoreMenu()]
       : const [EncaissementPage(), MembresPage(), AdminMoreMenu()];
 
-  static const _itemsPrincipal = [
-    NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'Accueil'),
-    NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Membres'),
-    NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments_rounded), label: 'Encaisser'),
-    NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded), label: 'Distributions'),
-    NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Plus'),
+  static const _itemsPrincipal = <NavItem>[
+    NavItem(Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Accueil'),
+    NavItem(Icons.groups_outlined, Icons.groups_rounded, 'Membres'),
+    NavItem(Icons.payments_outlined, Icons.payments_rounded, 'Encaisser'),
+    NavItem(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Distributions'),
+    NavItem(Icons.grid_view_outlined, Icons.grid_view_rounded, 'Plus'),
   ];
 
-  static const _itemsSecondaire = [
-    NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments_rounded), label: 'Encaisser'),
-    NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Membres'),
-    NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Compte'),
+  static const _itemsSecondaire = <NavItem>[
+    NavItem(Icons.payments_outlined, Icons.payments_rounded, 'Encaisser'),
+    NavItem(Icons.groups_outlined, Icons.groups_rounded, 'Membres'),
+    NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Compte'),
   ];
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(index: _currentIndex, children: _pages),
-    bottomNavigationBar: DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: AppColors.surface,
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: AppColors.navy.withValues(alpha: 0.08),
-          indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          height: 68,
-          iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-              size: 24,
-              color: s.contains(WidgetState.selected) ? AppColors.navy : AppColors.textMuted)),
-          labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-              fontSize: 11,
-              fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-              color: s.contains(WidgetState.selected) ? AppColors.navy : AppColors.textMuted)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (i) => setState(() => _currentIndex = i),
-          destinations: _principal ? _itemsPrincipal : _itemsSecondaire,
-        ),
-      ),
+    bottomNavigationBar: FloatingNavBar(
+      currentIndex: _currentIndex,
+      onTap: (i) => setState(() => _currentIndex = i),
+      items: _principal ? _itemsPrincipal : _itemsSecondaire,
     ),
   );
 }
@@ -375,135 +354,71 @@ class _HistoriqueDistributionsPageState
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,###', 'fr_FR');
+    final n = _distributions.length;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: AppBar(
-        title: const Text('Historique Distributions',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF12305A),
-        centerTitle: true,
-        elevation: 0,
-        // ✅ Même bouton retour que SanctionsPage et HistoriqueSanctionsPage
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
-              onPressed: _charger),
-        ],
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
+      appBar: AppTopBar(
+        title: 'Historique des distributions',
+        subtitle: _isLoading ? null : '$n distribution${n > 1 ? 's' : ''}',
+        actions: [AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _charger)],
       ),
-      body: Column(children: [
-        Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  colors: [Colors.green.shade800, Colors.green.shade600]),
-              borderRadius: BorderRadius.circular(16)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _statCard('${fmt.format(_total)}', 'CFA distribués', Colors.white),
-            Container(height: 30, width: 1, color: Colors.white.withOpacity(0.3)),
-            _statCard('${_distributions.length}', 'distributions', Colors.white),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
+      body: RefreshIndicator(
+        onRefresh: _charger,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+          HeroCard(
+            label: 'Total distribué',
+            value: '${fmt.format(_total)} CFA',
+            caption: '$n remise${n > 1 ? 's' : ''} aux bénéficiaires',
+            icon: Icons.account_balance_wallet_outlined,
+          ),
+          const SizedBox(height: 16),
+          AppSearchField(
+            hint: 'Rechercher un bénéficiaire',
             onChanged: (v) => setState(() => _searchQuery = v),
-            decoration: InputDecoration(
-              hintText: 'Rechercher un bénéficiaire...',
-              prefixIcon: const Icon(Icons.search, color: Color(0xFF12305A)),
-              filled: true, fillColor: Colors.white, contentPadding: EdgeInsets.zero,
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none),
-            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? Center(child: Column(
-            mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.wifi_off, size: 48, color: Colors.grey.shade400),
-          const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: Colors.grey.shade500)),
-          const SizedBox(height: 12),
-          ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
-        ]))
-            : _filtered.isEmpty
-            ? const Center(child: Text('Aucune distribution trouvée'))
-            : RefreshIndicator(
-          onRefresh: _charger,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _filtered.length,
-            itemBuilder: (_, i) {
-              final d       = _filtered[i];
-              final nom     = d['membre']?['nom'] ?? '—';
-              final montant = d['montant'] as int? ?? 0;
-              final date    = d['date_distribution'] ?? '';
-              final note    = d['note'] ?? '';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
-                        blurRadius: 8, offset: const Offset(0, 2))]),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(
-                    backgroundColor: Colors.green.withOpacity(0.1),
-                    child: Text(nom.isNotEmpty ? nom[0] : '?',
-                        style: const TextStyle(
-                            color: Colors.green,
-                            fontWeight: FontWeight.bold)),
-                  ),
-                  title: Text(nom,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15)),
-                  subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Remis le $date',
-                            style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 12)),
-                        if (note.isNotEmpty)
-                          Text(note, style: TextStyle(
-                              color: Colors.grey.shade400,
-                              fontSize: 11,
-                              fontStyle: FontStyle.italic)),
-                      ]),
-                  trailing: Text('${fmt.format(montant)} CFA',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green, fontSize: 14)),
-                ),
-              );
-            },
-          ),
-        )),
-      ]),
+          const SizedBox(height: 8),
+          ..._liste(fmt),
+        ]),
+      ),
     );
   }
 
-  Widget _statCard(String val, String label, Color color) =>
-      Column(children: [
-        Text(val, style: TextStyle(
-            color: color, fontWeight: FontWeight.bold, fontSize: 16)),
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
-      ]);
+  List<Widget> _liste(NumberFormat fmt) {
+    if (_isLoading) {
+      return const [Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))];
+    }
+    if (_error != null) {
+      return [
+        EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'Chargement impossible',
+            message: _error,
+            actionLabel: 'Réessayer',
+            onAction: _charger),
+      ];
+    }
+    if (_filtered.isEmpty) {
+      return const [
+        EmptyState(icon: Icons.search_off_rounded, title: 'Aucune distribution trouvée'),
+      ];
+    }
+    return [
+      SectionLabel('Versements',
+          trailing: Text('${_filtered.length}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
+      for (final d in _filtered)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _HistoryRow(
+            nom: (d['membre']?['nom'] ?? '—').toString(),
+            ligne: 'Remis le ${_dateFr((d['date_distribution'] ?? '').toString())}',
+            note: (d['note'] ?? '').toString(),
+            montant: d['montant'] as int? ?? 0,
+          ),
+        ),
+    ];
+  }
 }
+
 // ============================================================
 // HISTORIQUE SANCTIONS — API
 // ============================================================
@@ -520,8 +435,6 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
   List<Map<String, dynamic>> _sanctions = [];
   bool    _isLoading = true;
   String? _error;
-
-  static const Color _redDark = Color(0xFFB71C1C);
 
   @override
   void initState() { super.initState(); _charger(); }
@@ -541,7 +454,6 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
     }
   }
 
-  // ✅ Marquer payé avec confirmation — identique à SanctionsPage
   Future<void> _marquerPaye(Map<String, dynamic> s) async {
     final nom = s['membre']?['nom'] ?? '—';
     final fmt = NumberFormat('#,###', 'fr_FR');
@@ -549,45 +461,33 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(children: [
-          Icon(Icons.check_circle_rounded, color: Colors.green),
-          SizedBox(width: 10),
-          Text('Sanction payée ?'),
-        ]),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('$nom a réglé sa sanction ?'),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.green.shade200),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Montant encaissé :',
-                  style: TextStyle(fontWeight: FontWeight.w500)),
+      builder: (ctx) => AlertDialog(
+        icon: const IconBadge(icon: Icons.check_circle_outline_rounded, color: AppColors.success, size: 48),
+        title: const Text('Sanction réglée ?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Confirmez que $nom a réglé sa sanction.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted, height: 1.4)),
+          const SizedBox(height: 16),
+          AppCard(
+            color: AppColors.background,
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              const Expanded(
+                child: Text('Montant encaissé',
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+              ),
               Text('${fmt.format(montant)} CFA',
-                  style: const TextStyle(
-                      color: Colors.green, fontWeight: FontWeight.bold, fontSize: 15)),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
             ]),
           ),
         ]),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('NON'),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
-            label: const Text('OUI, CONFIRMER',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Non')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.success, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Oui, confirmer'),
           ),
         ],
       ),
@@ -598,21 +498,9 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
     try {
       await ApiService().marquerSanctionPayee(s['id'] as int);
       setState(() => s['statut'] = 'paye');
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Sanction de $nom marquée comme payée ✓',
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.green,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ));
+      if (mounted) showAppSnack(context, 'Sanction de $nom marquée comme payée.');
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(e.message,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.red,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ));
+      if (mounted) showAppSnack(context, e.message, error: true);
     }
   }
 
@@ -628,175 +516,170 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,###', 'fr_FR');
+    final n = _sanctions.length;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: AppBar(
-        title: const Text('Historique Sanctions',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: _redDark,
-        centerTitle: true,
-        elevation: 0,
-        // ✅ Même bouton retour que SanctionsPage
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
-              onPressed: _charger),
-        ],
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
+      appBar: AppTopBar(
+        title: 'Historique des sanctions',
+        subtitle: _isLoading ? null : '$n sanction${n > 1 ? 's' : ''}',
+        actions: [AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _charger)],
       ),
-      body: Column(children: [
-        // ── Résumé stats ────────────────────────────────────
-        Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  colors: [Colors.red.shade800, Colors.red.shade600]),
-              borderRadius: BorderRadius.circular(16)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _statCard('${fmt.format(_totalEncaisse)} CFA', 'encaissés', Colors.greenAccent),
-            Container(height: 30, width: 1, color: Colors.white.withOpacity(0.3)),
-            _statCard('${fmt.format(_totalAttente)} CFA', 'en attente', Colors.orangeAccent),
-            Container(height: 30, width: 1, color: Colors.white.withOpacity(0.3)),
-            _statCard('${_sanctions.length}', 'sanctions', Colors.white),
-          ]),
-        ),
-
-        // ── Recherche ───────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
+      body: RefreshIndicator(
+        onRefresh: _charger,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+          HeroCard(
+            label: 'Sanctions encaissées',
+            value: '${fmt.format(_totalEncaisse)} CFA',
+            icon: Icons.gavel_rounded,
+            footer: Row(children: [
+              Expanded(child: _HeroFigure(label: 'En attente', value: '${fmt.format(_totalAttente)} CFA')),
+              Container(width: 1, height: 32, color: Colors.white.withValues(alpha: 0.15)),
+              const SizedBox(width: 16),
+              Expanded(child: _HeroFigure(label: 'Sanctions', value: '$n')),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          AppSearchField(
+            hint: 'Rechercher un membre',
             onChanged: (v) => setState(() => _searchQuery = v),
-            decoration: InputDecoration(
-              hintText: 'Chercher un membre...',
-              prefixIcon: const Icon(Icons.search, color: _redDark),
-              filled: true, fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none),
-            ),
           ),
-        ),
-        const SizedBox(height: 8),
-
-        // ── Liste ───────────────────────────────────────────
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-              ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.wifi_off, size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Colors.grey.shade500)),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: _charger,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Réessayer'),
-            ),
-          ]))
-              : _filtered.isEmpty
-              ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.gavel_rounded, size: 60, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            Text('Aucune sanction trouvée',
-                style: TextStyle(color: Colors.grey.shade400)),
-          ]))
-              : RefreshIndicator(
-            onRefresh: _charger,
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              itemCount: _filtered.length,
-              itemBuilder: (_, i) {
-                final s         = _filtered[i];
-                final nom       = s['membre']?['nom'] ?? '—';
-                final motif     = (s['motif'] as String? ?? '').replaceAll('_', ' ');
-                final montant   = s['montant'] as int? ?? 0;
-                final date      = s['date_sanction'] ?? '';
-                final isPaid    = s['statut'] == 'paye';
-                final isAbsence = motif.toLowerCase().contains('absence');
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
-                    boxShadow: [BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
-                        blurRadius: 8, offset: const Offset(0, 2))],
-                  ),
-                  child: ListTile(
-                    // ✅ Tap → confirmation avant marquage
-                    onTap: isPaid ? null : () => _marquerPaye(s),
-                    leading: CircleAvatar(
-                      backgroundColor:
-                      (isPaid ? Colors.green : Colors.red).withOpacity(0.1),
-                      child: Icon(
-                        isPaid
-                            ? Icons.check_circle_rounded
-                            : isAbsence
-                            ? Icons.person_off_rounded
-                            : Icons.access_time_rounded,
-                        color: isPaid ? Colors.green : Colors.red,
-                      ),
-                    ),
-                    title: Text(nom,
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(motif, style: const TextStyle(fontSize: 12)),
-                      Text('Le $date',
-                          style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
-                      if (!isPaid)
-                        Container(
-                          margin: const EdgeInsets.only(top: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                              color: Colors.orange.shade50,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.orange.shade200)),
-                          child: Text('Appuyer pour marquer payé',
-                              style: TextStyle(
-                                  color: Colors.orange.shade700,
-                                  fontSize: 10, fontWeight: FontWeight.w500)),
-                        ),
-                    ]),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text('${fmt.format(montant)} CFA',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.red, fontSize: 13)),
-                        const SizedBox(height: 2),
-                        Text(isPaid ? 'Payé ✓' : 'En attente',
-                            style: TextStyle(
-                                color: isPaid ? Colors.green : Colors.orange,
-                                fontSize: 10, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ]),
+          const SizedBox(height: 8),
+          ..._liste(),
+        ]),
+      ),
     );
   }
 
-  Widget _statCard(String val, String label, Color color) => Column(children: [
-    Text(val, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 14)),
-    Text(label, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+  List<Widget> _liste() {
+    if (_isLoading) {
+      return const [Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))];
+    }
+    if (_error != null) {
+      return [
+        EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'Chargement impossible',
+            message: _error,
+            actionLabel: 'Réessayer',
+            onAction: _charger),
+      ];
+    }
+    if (_filtered.isEmpty) {
+      return const [
+        EmptyState(icon: Icons.gavel_rounded, title: 'Aucune sanction trouvée'),
+      ];
+    }
+    return [
+      SectionLabel('Sanctions',
+          trailing: Text('${_filtered.length}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
+      for (final s in _filtered)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _sanctionRow(s),
+        ),
+    ];
+  }
+
+  Widget _sanctionRow(Map<String, dynamic> s) {
+    final motif = (s['motif'] as String? ?? '').replaceAll('_', ' ');
+    final isPaid = s['statut'] == 'paye';
+    return _HistoryRow(
+      nom: (s['membre']?['nom'] ?? '—').toString(),
+      ligne: '${motif.isEmpty ? motif : motif[0].toUpperCase() + motif.substring(1)}'
+          ' · ${_dateFr((s['date_sanction'] ?? '').toString())}',
+      montant: s['montant'] as int? ?? 0,
+      muted: isPaid,
+      status: isPaid
+          ? const StatusPill(label: 'Payée', color: AppColors.success, icon: Icons.check_rounded)
+          : const StatusPill(label: 'En attente', color: AppColors.warning, icon: Icons.schedule_rounded),
+      action: isPaid ? null : 'Marquer payée',
+      onTap: isPaid ? null : () => _marquerPaye(s),
+    );
+  }
+}
+
+/// Chiffre secondaire affiché dans le pied d'une HeroCard.
+class _HeroFigure extends StatelessWidget {
+  final String label;
+  final String value;
+  const _HeroFigure({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(label, style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.7))),
+    const SizedBox(height: 2),
+    Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
   ]);
+}
+
+/// Ligne d'historique : avatar, nom, détail, statut et montant à droite.
+class _HistoryRow extends StatelessWidget {
+  final String nom;
+  final String ligne;
+  final String note;
+  final int montant;
+  final bool muted;
+  final Widget? status;
+  final String? action;
+  final VoidCallback? onTap;
+
+  const _HistoryRow({
+    required this.nom,
+    required this.ligne,
+    required this.montant,
+    this.note = '',
+    this.muted = false,
+    this.status,
+    this.action,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    onTap: onTap,
+    padding: const EdgeInsets.all(14),
+    child: Row(children: [
+      InitialsAvatar(name: nom, size: 42, muted: muted),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(nom,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+          const SizedBox(height: 2),
+          Text(ligne,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(note,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
+          ],
+          if (status != null) ...[const SizedBox(height: 8), status!],
+        ]),
+      ),
+      const SizedBox(width: 12),
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text(NumberFormat('#,###', 'fr_FR').format(montant),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+        const Text('CFA',
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted, letterSpacing: 0.8)),
+        if (action != null) ...[
+          const SizedBox(height: 8),
+          Text(action!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.navy)),
+        ],
+      ]),
+    ]),
+  );
+}
+
+String _dateFr(String raw) {
+  final d = DateTime.tryParse(raw);
+  return d == null ? raw : DateFormat('d MMM yyyy', 'fr_FR').format(d);
 }
 
 // ============================================================
@@ -818,8 +701,7 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
   bool _isObscure2    = true;
   bool _isLoading     = false;
   bool _isLoadingData = true;
-
-  static const Color _primary = Color(0xFF12305A);
+  String _email       = '';
 
   @override
   void initState() { super.initState(); _chargerProfil(); }
@@ -836,6 +718,7 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
       final res = await ApiService().req('GET', '/me');
       _nomCtrl.text = res['nom'] ?? '';
       _telCtrl.text = res['telephone'] ?? '';
+      _email = (res['email'] ?? '').toString();
     } catch (_) {}
     if (mounted) setState(() => _isLoadingData = false);
   }
@@ -846,7 +729,7 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
     if (_telCtrl.text.trim().isNotEmpty) data['telephone'] = _telCtrl.text.trim();
     if (_passCtrl.text.isNotEmpty) {
       if (_passCtrl.text != _passConfCtrl.text) {
-        _showSnack('Les mots de passe ne correspondent pas', Colors.red);
+        showAppSnack(context, 'Les mots de passe ne correspondent pas', error: true);
         return;
       }
       data['password']              = _passCtrl.text;
@@ -857,161 +740,111 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
     try {
       await ApiService().req('PUT', '/me', body: data);
       _passCtrl.clear(); _passConfCtrl.clear();
-      _showSnack('Profil mis à jour avec succès ✓', Colors.green);
+      if (mounted) showAppSnack(context, 'Profil mis à jour.');
     } on ApiException catch (e) {
-      _showSnack(e.firstError ?? e.message, Colors.red);
+      if (mounted) showAppSnack(context, e.firstError ?? e.message, error: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _showSnack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-      backgroundColor: color, behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
-  }
-
   @override
   Widget build(BuildContext context) {
+    final principal = ApiService().estPrincipal;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: AppBar(
-        title: const Text('Profil Administrateur',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        backgroundColor: _primary, elevation: 0, centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+      appBar: const AppTopBar(title: 'Profil', subtitle: 'Informations personnelles et sécurité'),
       body: _isLoadingData
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-        child: Column(children: [
-          Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-            Container(
-              height: 100, width: double.infinity,
-              decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                      colors: [Color(0xFF0B1E3D), Color(0xFF12305A)]),
-                  borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(0))),
-            ),
-            Positioned(
-              top: 30,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                    color: Colors.white, shape: BoxShape.circle),
-                child: CircleAvatar(
-                  radius: 58, backgroundColor: const Color(0xFFE3F2FD),
-                  child: _nomCtrl.text.isNotEmpty
-                      ? Text(_nomCtrl.text[0],
-                      style: const TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.bold,
-                          color: _primary))
-                      : const Icon(Icons.person_rounded,
-                      size: 68, color: _primary),
-                ),
+          : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: [
+        AppCard(
+          padding: const EdgeInsets.all(18),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _nomCtrl,
+            builder: (_, v, __) => Row(children: [
+              InitialsAvatar(name: v.text.isEmpty ? '?' : v.text, size: 56),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(v.text.isEmpty ? 'Administrateur' : v.text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text)),
+                  if (_email.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(_email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                  ],
+                  const SizedBox(height: 8),
+                  StatusPill(
+                    label: principal ? 'Administrateur principal' : 'Administrateur',
+                    color: principal ? AppColors.warning : AppColors.navy,
+                    icon: principal ? Icons.workspace_premium_rounded : Icons.verified_user_rounded,
+                  ),
+                ]),
               ),
-            ),
-          ]),
-          const SizedBox(height: 80),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _sectionLabel('INFORMATIONS PERSONNELLES'),
-              _card([
-                _textField(_nomCtrl, 'Nom complet', Icons.badge_outlined),
-                const SizedBox(height: 16),
-                _textField(_telCtrl, 'Téléphone', Icons.phone_android_rounded,
-                    type: TextInputType.phone),
-              ]),
-              const SizedBox(height: 24),
-              _sectionLabel('CHANGER LE MOT DE PASSE'),
-              _card([
-                _passField(_passCtrl, 'Nouveau mot de passe', _isObscure1,
-                        () => setState(() => _isObscure1 = !_isObscure1),
-                    hint: 'Laisser vide si inchangé'),
-                const SizedBox(height: 16),
-                _passField(_passConfCtrl, 'Confirmer le mot de passe',
-                    _isObscure2,
-                        () => setState(() => _isObscure2 = !_isObscure2)),
-              ]),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: _primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14))),
-                  onPressed: _isLoading ? null : _sauvegarder,
-                  child: _isLoading
-                      ? const SizedBox(width: 22, height: 22,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2.5))
-                      : const Text('ENREGISTRER LES MODIFICATIONS',
-                      style: TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(height: 40),
             ]),
           ),
-        ]),
-      ),
+        ),
+        const SectionLabel('Informations personnelles'),
+        AppCard(
+          child: Column(children: [
+            TextField(
+              controller: _nomCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                  labelText: 'Nom complet', prefixIcon: Icon(Icons.person_outline_rounded)),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _telCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                  labelText: 'Téléphone', prefixIcon: Icon(Icons.phone_outlined)),
+            ),
+          ]),
+        ),
+        const SectionLabel('Mot de passe'),
+        AppCard(
+          child: Column(children: [
+            _passField(_passCtrl, 'Nouveau mot de passe', _isObscure1,
+                () => setState(() => _isObscure1 = !_isObscure1),
+                helper: 'Laisser vide pour le conserver.'),
+            const SizedBox(height: 12),
+            _passField(_passConfCtrl, 'Confirmer le mot de passe', _isObscure2,
+                () => setState(() => _isObscure2 = !_isObscure2)),
+          ]),
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: _isLoading ? null : _sauvegarder,
+          icon: _isLoading
+              ? const SizedBox(
+                  width: 18, height: 18,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : const Icon(Icons.check_rounded),
+          label: Text(_isLoading ? 'Enregistrement...' : 'Enregistrer les modifications'),
+        ),
+      ]),
     );
   }
 
-  Widget _sectionLabel(String text) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 10),
-    child: Text(text, style: TextStyle(
-        fontSize: 11, fontWeight: FontWeight.bold,
-        color: Colors.grey.shade600, letterSpacing: 1.3)),
-  );
-
-  Widget _card(List<Widget> children) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05),
-            blurRadius: 10, offset: const Offset(0, 4))]),
-    child: Column(children: children),
-  );
-
-  Widget _textField(TextEditingController ctrl, String label, IconData icon,
-      {TextInputType type = TextInputType.text}) =>
+  Widget _passField(TextEditingController ctrl, String label, bool obscure,
+      VoidCallback onToggle, {String? helper}) =>
       TextField(
-        controller: ctrl, keyboardType: type,
+        controller: ctrl,
+        obscureText: obscure,
         decoration: InputDecoration(
           labelText: label,
-          prefixIcon: Icon(icon, color: _primary),
-          filled: true, fillColor: Colors.grey.shade50,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Colors.grey.shade300)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Colors.grey.shade200)),
-        ),
-      );
-
-  Widget _passField(TextEditingController ctrl, String label, bool obscure,
-      VoidCallback onToggle, {String? hint}) =>
-      TextField(
-        controller: ctrl, obscureText: obscure,
-        decoration: InputDecoration(
-          labelText: label, hintText: hint,
-          hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-          prefixIcon: const Icon(Icons.lock_outline_rounded, color: _primary),
+          helperText: helper,
+          prefixIcon: const Icon(Icons.lock_outline_rounded),
           suffixIcon: IconButton(
-              icon: Icon(obscure
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined),
-              onPressed: onToggle, color: Colors.grey),
-          filled: true, fillColor: Colors.grey.shade50,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            tooltip: obscure ? 'Afficher' : 'Masquer',
+            icon: Icon(obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                color: AppColors.textMuted),
+            onPressed: onToggle,
+          ),
         ),
       );
 }
