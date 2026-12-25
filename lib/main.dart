@@ -10,7 +10,6 @@ import 'admin/DashboardPage.dart';
 import 'admin/MembresPage.dart';
 import 'admin/DistributionsPage.dart';
 import 'admin/Sanctions.dart';
-import 'admin/Complementspage.dart';
 import'admin/DepensesPage.dart';
 import'admin/BeneficePage.dart';
 import 'admin/AdminsPage.dart';
@@ -199,13 +198,6 @@ class AdminMoreMenu extends StatelessWidget {
                 'Administrateurs',
                 'Créer et désactiver les comptes',
                 const AdminsPage()),
-            _buildMenuTile(context,
-                Icons.two_wheeler_rounded,
-                const Color(0xFFE65100),
-                [const Color(0xFFE65100), const Color(0xFFFF7043)],
-                'Compléments Motos',
-                'Demandes et attributions de motos',
-                const ComplementsPage()),
             _buildMenuTile(context,
                 Icons.gavel_rounded,
                 Colors.blueGrey,

@@ -202,11 +202,6 @@ class _DashboardPageState extends State<DashboardPage>
     final sanctEncaisse = safeInt(t['sanctions_encaisse']);
     final sanctAttente  = safeInt(t['sanctions_en_attente']);
 
-    final c        = (data['complements'] as Map?) ?? {};
-    final cAttente = safeInt(c['en_attente']);
-    final approu   = safeInt(c['approuves']);
-    final attrib   = safeInt(c['moto_attribuee']);
-
     return FadeTransition(
       opacity: _fadeAnim,
       child: SingleChildScrollView(
@@ -252,15 +247,6 @@ class _DashboardPageState extends State<DashboardPage>
             _buildStatCard('${fmt.format(sanctAttente)} F',  'Sanctions en attente', const Color(0xFFE53935), Icons.hourglass_top_rounded),
           ]),
 
-          const SizedBox(height: 22),
-
-          _buildSectionTitle(Icons.two_wheeler_rounded, "Compléments Motos"),
-          const SizedBox(height: 10),
-          _grid3([
-            _buildStatCard('$cAttente', 'En attente', const Color(0xFFEF6C00), Icons.hourglass_top_rounded),
-            _buildStatCard('$approu',   'Approuvées', const Color(0xFF1E88E5), Icons.thumb_up_alt_rounded),
-            _buildStatCard('$attrib',   'Attribuées', const Color(0xFF43A047), Icons.two_wheeler_rounded),
-          ]),
           const SizedBox(height: 22),
 
           _buildSectionTitle(Icons.stars_rounded, "Bénéfices & Dépenses"),

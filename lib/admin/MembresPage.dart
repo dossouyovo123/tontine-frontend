@@ -975,25 +975,6 @@ class _MembresPageState extends State<MembresPage> {
                     ]),
               ),
               const SizedBox(width: 10),
-              if (membre.estEligibleMoto && !estAbandon)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 4),
-                  decoration: BoxDecoration(
-                      color:
-                      const Color(0xFFE65100).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: const Row(children: [
-                    Icon(Icons.two_wheeler_rounded,
-                        color: Color(0xFFE65100), size: 12),
-                    SizedBox(width: 3),
-                    Text('Moto ✓',
-                        style: TextStyle(
-                            color: Color(0xFFE65100),
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold)),
-                  ]),
-                ),
             ]),
 
             // ── Alerte abandon ──────────────────────────────
@@ -1963,12 +1944,6 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                         m.perdArgentSiAbandon
                             ? 'A cotisé ${fmt.format(m.totalCotiseCfa)} CFA (< ${fmt.format(kSeuilAbandonnement)} CFA). Perd son argent.'
                             : 'A cotisé ${fmt.format(m.totalCotiseCfa)} CFA. Peut récupérer son dû.'),
-                  if (m.estEligibleMoto && !m.aAbandonne)
-                    _alertCard(
-                        Icons.two_wheeler_rounded,
-                        const Color(0xFFE65100),
-                        'Éligible au complément moto',
-                        '${m.semainesCotisees} semaines cotisées (≥ $kSeuilEligibilite). Ce membre peut faire une demande.'),
                   const SizedBox(height: 16),
 
                   // ── Cotisations payées ──────────────────
