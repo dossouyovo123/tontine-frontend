@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
+import '../Core/app_theme.dart';
+import '../Core/ui_kit.dart';
 
-// ============================================================
-// PAGE BÉNÉFICE COMPLET
-// ============================================================
-
+/// Bénéfices de l'année : prélèvement d'une mise par membre.
 class BeneficePage extends StatefulWidget {
   const BeneficePage({super.key});
   @override
@@ -13,17 +12,21 @@ class BeneficePage extends StatefulWidget {
 }
 
 class _BeneficePageState extends State<BeneficePage> {
-  Map<String, dynamic>? _data;
-  bool    _isLoading    = true;
-  bool    _isCalculating = false;
-  String? _error;
-  int _annee = DateTime.now().year;
+  static final _fmt = NumberFormat('#,###', 'fr_FR');
+  static final int _anneeCourante = DateTime.now().year;
+  static final int _premiereAnnee = _anneeCourante - 5;
 
-  static const Color _gold    = Color(0xFFB7791F);
-  static const Color _primary = Color(0xFF12305A);
+  Map<String, dynamic>? _data;
+  bool _isLoading = true;
+  bool _isCalculating = false;
+  String? _error;
+  int _annee = _anneeCourante;
 
   @override
-  void initState() { super.initState(); _charger(); }
+  void initState() {
+    super.initState();
+    _charger();
+  }
 
   Future<void> _charger() async {
     setState(() { _isLoading = true; _error = null; });
@@ -33,63 +36,64 @@ class _BeneficePageState extends State<BeneficePage> {
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _error = 'Erreur réseau');
+      setState(() => _error = 'Impossible de joindre le serveur.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
+  void _changerAnnee(int annee) {
+    if (annee == _annee || _isLoading || _isCalculating) return;
+    setState(() { _annee = annee; _data = null; });
+    _charger();
+  }
+
   Future<void> _calculer() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(children: [
-          Icon(Icons.calculate_rounded, color: _gold),
-          const SizedBox(width: 10),
-          const Text('Calculer les bénéfs ?'),
-        ]),
-        content: Column(mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Cette action va calculer le bénéfice sur chaque membre après 52 semaines.'),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: _gold.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: _gold.withOpacity(0.3))),
-                child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Règle du prélèvement :',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                  SizedBox(height: 4),
-                  Text('• Tontine 5 000 F → prélève 5 000 F',
-                      style: TextStyle(fontSize: 11)),
-                  Text('• Tontine 60 000 F → prélève 60 000 F',
-                      style: TextStyle(fontSize: 11)),
-                  Text('• Peu importe le nombre de semaines payées',
-                      style: TextStyle(fontSize: 11, color: Colors.grey)),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                    color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
-                child: const Text('Opération idempotente — sans risque de doublon.',
-                    style: TextStyle(fontSize: 10, color: Colors.blue)),
+      builder: (ctx) => AlertDialog(
+        icon: const IconBadge(icon: Icons.calculate_outlined, color: AppColors.navy, size: 52),
+        title: Text('Calculer les bénéfices $_annee ?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+                'Cette action va calculer le bénéfice sur chaque membre après 52 semaines.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4)),
+            const SizedBox(height: 16),
+            const AppCard(
+              color: AppColors.background,
+              padding: EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('RÈGLE DU PRÉLÈVEMENT',
+                    style: TextStyle(fontSize: 10, letterSpacing: 1.1, color: AppColors.textMuted)),
+                SizedBox(height: 8),
+                _RegleLigne('Tontine 5 000 F', 'prélève 5 000 F'),
+                _RegleLigne('Tontine 60 000 F', 'prélève 60 000 F'),
+                SizedBox(height: 6),
+                Text('Peu importe le nombre de semaines payées.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            const Row(children: [
+              Icon(Icons.verified_user_outlined, size: 16, color: AppColors.success),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text('Opération idempotente : aucun risque de doublon.',
+                    style: TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.w600)),
               ),
             ]),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false),
-              child: const Text('ANNULER')),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: _gold,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.bolt_rounded, color: Colors.white, size: 16),
-            label: const Text('CALCULER', style: TextStyle(color: Colors.white)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Calculer'),
           ),
         ],
       ),
@@ -100,269 +104,264 @@ class _BeneficePageState extends State<BeneficePage> {
     try {
       final res = await ApiService().calculerBenefices(annee: _annee);
       final msg = res['message'] as String? ?? 'Calcul terminé';
-      _showSnack(msg, Colors.green);
+      if (mounted) showAppSnack(context, msg);
       await _charger();
     } on ApiException catch (e) {
-      _showSnack(e.message, Colors.red);
+      if (mounted) showAppSnack(context, e.message, error: true);
     } finally {
       if (mounted) setState(() => _isCalculating = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,###', 'fr_FR');
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: AppBar(
-        backgroundColor: _gold,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text('Bénéfice Complet',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppTopBar(
+          title: 'Bénéfices',
+          subtitle: 'Prélèvements de l\'exercice $_annee',
+          actions: [
+            if (_isLoading || _isCalculating)
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+              )
+            else
+              AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _charger),
+          ],
         ),
-        actions: [
-          if (_isLoading || _isCalculating)
-            const Padding(padding: EdgeInsets.all(14),
-                child: SizedBox(width: 20, height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white)))
-          else
-            IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
-              onPressed: _charger,
-            ),
-        ],
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
+        body: RefreshIndicator(onRefresh: _charger, child: _contenu()),
+      );
+
+  Widget _contenu() {
+    final benefices = ((_data?['benefices']) as List? ?? []).cast<Map<String, dynamic>>();
+    final total = _data?['total_benefices'] ?? 0;
+    final nb = _data?['nb_membres'] ?? 0;
+
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+      HeroCard(
+        label: 'Total prélevé · $_annee',
+        value: _isLoading && _data == null ? '...' : '${_fmt.format(total)} CFA',
+        caption: '$nb membre${nb == 1 ? '' : 's'} prélevé${nb == 1 ? '' : 's'}',
+        icon: Icons.account_balance_outlined,
+        // Le calcul ne vise que l'année en cours, comme avant l'ajout du sélecteur.
+        footer: _annee == _anneeCourante
+            ? SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.gold,
+                    foregroundColor: AppColors.navyDark,
+                    disabledBackgroundColor: Colors.white.withValues(alpha: 0.15),
+                    disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
+                  ),
+                  onPressed: _isCalculating ? null : _calculer,
+                  icon: _isCalculating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.calculate_outlined, size: 18),
+                  label: Text(_isCalculating ? 'Calcul en cours...' : 'Calculer les bénéfices'),
+                ),
+              )
+            : null,
       ),
-      body: Column(children: [
-
-        // ── Carte récapitulative ──────────────────────────────
-        Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFB7791F), Color(0xFFC9A24B)],
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(
-                color: _gold.withOpacity(0.35),
-                blurRadius: 12, offset: const Offset(0, 5))],
+      const SectionLabel('Exercice'),
+      _YearSelector(
+        annee: _annee,
+        min: _premiereAnnee,
+        max: _anneeCourante,
+        onChanged: _changerAnnee,
+      ),
+      SectionLabel('Prélèvements',
+          trailing: benefices.isEmpty
+              ? null
+              : Text('${benefices.length}',
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
+      if (_isLoading && _data == null)
+        const Padding(
+          padding: EdgeInsets.only(top: 40),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (_error != null)
+        AppCard(
+          child: EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'Chargement impossible',
+            message: _error,
+            actionLabel: 'Réessayer',
+            onAction: _charger,
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [
-              Icon(Icons.stars_rounded, color: Colors.white, size: 18),
-              SizedBox(width: 8),
-              Text('Bénéfices prélevés — 52 semaines',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
+        )
+      else if (benefices.isEmpty)
+        AppCard(
+          child: EmptyState(
+            icon: Icons.savings_outlined,
+            title: 'Aucun prélèvement en $_annee',
+            message: _annee == _anneeCourante
+                ? 'Appuyez sur « Calculer les bénéfices » après la semaine 52.'
+                : 'Aucun bénéfice n\'a été enregistré pour cet exercice.',
+          ),
+        )
+      else
+        for (final b in benefices)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _PrelevementCard(benefice: b, fmt: _fmt),
+          ),
+    ]);
+  }
+}
+
+class _RegleLigne extends StatelessWidget {
+  final String tontine;
+  final String prelevement;
+  const _RegleLigne(this.tontine, this.prelevement);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(children: [
+          Expanded(
+            child: Text(tontine,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+          ),
+          Text(prelevement, style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+        ]),
+      );
+}
+
+/// Sélecteur d'exercice : année précédente / suivante.
+class _YearSelector extends StatelessWidget {
+  final int annee;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+  const _YearSelector({required this.annee, required this.min, required this.max, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(children: [
+          _StepButton(
+            icon: Icons.west_rounded,
+            tooltip: 'Exercice précédent',
+            onTap: annee > min ? () => onChanged(annee - 1) : null,
+          ),
+          Expanded(
+            child: Column(children: [
+              Text('$annee',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text(annee == max ? 'Exercice en cours' : 'Exercice clos',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ]),
-            const SizedBox(height: 12),
-            _isLoading
-                ? const LinearProgressIndicator(backgroundColor: Colors.white30,
-                valueColor: AlwaysStoppedAnimation(Colors.white))
-                : Text(
-              '${fmt.format(_data?['total_benefices'] ?? 0)} CFA',
-              style: const TextStyle(color: Colors.white,
-                  fontSize: 28, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${_data?['nb_membres'] ?? 0} membres prélevés — Année $_annee',
-              style: const TextStyle(color: Colors.white70, fontSize: 11),
-            ),
-            const SizedBox(height: 16),
+          ),
+          _StepButton(
+            icon: Icons.east_rounded,
+            tooltip: 'Exercice suivant',
+            onTap: annee < max ? () => onChanged(annee + 1) : null,
+          ),
+        ]),
+      );
+}
 
-            // Bouton calculer
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: _gold,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                onPressed: _isCalculating ? null : _calculer,
-                icon: _isCalculating
-                    ? const SizedBox(width: 16, height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Color(0xFFB7791F)))
-                    : const Icon(Icons.calculate_rounded, size: 18),
-                label: Text(
-                  _isCalculating ? 'Calcul en cours...' : 'CALCULER LES BÉNÉFICES',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-              ),
-            ),
-          ]),
+class _StepButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  const _StepButton({required this.icon, required this.tooltip, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Icon(icon,
+              size: 16,
+              color: enabled ? AppColors.navy : AppColors.textMuted.withValues(alpha: 0.4)),
         ),
+      ),
+    );
+  }
+}
 
-        // ── En-tête liste ─────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                  color: _gold.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8)),
-              child: const Icon(Icons.list_alt_rounded, color: _gold, size: 16),
-            ),
-            const SizedBox(width: 8),
-            const Text('Historique des prélèvements',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          ]),
-        ),
-        const SizedBox(height: 8),
+class _PrelevementCard extends StatelessWidget {
+  final Map<String, dynamic> benefice;
+  final NumberFormat fmt;
+  const _PrelevementCard({required this.benefice, required this.fmt});
 
-        // ── Liste ─────────────────────────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    final b = benefice;
+    final membre = b['membre'] as Map<String, dynamic>?;
+    final nom = (membre?['nom'] ?? 'Membre supprimé') as String;
+    final numReg = membre?['num_registre'];
+    final tontine = (membre?['tontine'] as Map?)?['nom'] as String?;
+    final total = b['total_cotise'] as int? ?? 0;
+    final prelevement = b['montant_benefice'] as int? ?? 0;
+    final net = b['benefice_net'] as int? ?? 0;
+    final date = b['date_prelevement'] as String? ?? '';
+    final automatique = (b['notes'] as String? ?? '').toLowerCase().contains('automatique');
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        InitialsAvatar(name: nom, size: 44),
+        const SizedBox(width: 12),
         Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-              ? _buildError()
-              : _buildListe(fmt),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+            const SizedBox(height: 2),
+            Text(
+              [
+                if (numReg != null) 'N° $numReg',
+                if (tontine != null) tontine,
+                'Cotisé ${fmt.format(total)} CFA',
+              ].join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              automatique
+                  ? const StatusPill(label: 'Automatique', color: AppColors.navy, icon: Icons.bolt_rounded)
+                  : const StatusPill(label: 'Fin de cycle', color: AppColors.warning, icon: Icons.flag_outlined),
+              if (date.isNotEmpty)
+                Text('Le $date', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ]),
+          ]),
         ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('${fmt.format(prelevement)} CFA',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          const SizedBox(height: 2),
+          const Text('prélevé', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          const SizedBox(height: 6),
+          Text('Net ${fmt.format(net)}',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: net >= 0 ? AppColors.success : AppColors.danger)),
+        ]),
       ]),
     );
-  }
-
-  Widget _buildListe(NumberFormat fmt) {
-    final benefices = ((_data?['benefices']) as List? ?? [])
-        .cast<Map<String, dynamic>>();
-
-    if (benefices.isEmpty) {
-      return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.stars_rounded, size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            Text('Aucun bénéfice enregistré pour $_annee',
-                style: TextStyle(color: Colors.grey.shade400)),
-            const SizedBox(height: 8),
-            Text('Appuyez sur "Calculer" après la semaine 52',
-                style: TextStyle(color: Colors.grey.shade400, fontSize: 12)),
-          ]));
-    }
-
-    return RefreshIndicator(
-      onRefresh: _charger,
-      child: ListView.builder(
-        itemCount: benefices.length,
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        itemBuilder: (_, i) {
-          final b       = benefices[i];
-          final membre  = b['membre'] as Map<String, dynamic>?;
-          final nom     = membre?['nom'] ?? '—';
-          final numReg  = membre?['num_registre'] ?? '—';
-          final total   = b['total_cotise'] as int? ?? 0;
-          final benef   = b['montant_benefice'] as int? ?? 0;
-          final net     = b['benefice_net'] as int? ?? 0;
-          final date    = b['date_prelevement'] as String? ?? '';
-          final tontine = (membre?['tontine'] as Map?)?.containsKey('nom') == true
-              ? membre!['tontine']['nom'] as String
-              : null;
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFC9A24B).withOpacity(0.3)),
-              boxShadow: [BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 8, offset: const Offset(0, 3))],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                // Avatar avec numéro registre
-                Container(
-                  width: 48, height: 48,
-                  decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                          colors: [Color(0xFFB7791F), Color(0xFFC9A24B)]),
-                      shape: BoxShape.circle),
-                  child: Center(child: Text(nom.isNotEmpty ? nom[0] : '?',
-                      style: const TextStyle(color: Colors.white,
-                          fontWeight: FontWeight.bold, fontSize: 18))),
-                ),
-                const SizedBox(width: 12),
-                Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Text('#$numReg',
-                        style: TextStyle(color: Colors.grey.shade500,
-                            fontSize: 10, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 6),
-                    Expanded(child: Text(nom,
-                        style: const TextStyle(fontWeight: FontWeight.bold,
-                            fontSize: 14),
-                        maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ]),
-                  if (tontine != null)
-                    Text(tontine,
-                        style: TextStyle(color: _gold.withOpacity(0.9),
-                            fontSize: 10, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    _infoChip('Cotisé', fmt.format(total), Colors.blue),
-                    const SizedBox(width: 6),
-                    _infoChip('Prélevé', fmt.format(benef), _gold),
-                  ]),
-                  const SizedBox(height: 2),
-                  Text('Le $date',
-                      style: TextStyle(color: Colors.grey.shade400,
-                          fontSize: 10)),
-                ])),
-                // Bénéfice net
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('NET', style: TextStyle(
-                      color: Colors.grey.shade400, fontSize: 9)),
-                  Text('${fmt.format(net)} F',
-                      style: TextStyle(
-                          color: net >= 0 ? Colors.green : Colors.red,
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                ]),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _infoChip(String label, String val, Color color) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(7)),
-    child: Text('$label : $val F',
-        style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.bold)),
-  );
-
-  Widget _buildError() => Center(child: Column(
-      mainAxisAlignment: MainAxisAlignment.center, children: [
-    Icon(Icons.wifi_off, size: 48, color: Colors.grey.shade400),
-    const SizedBox(height: 12),
-    Text(_error!, style: TextStyle(color: Colors.grey.shade500)),
-    const SizedBox(height: 12),
-    ElevatedButton(onPressed: _charger, child: const Text('Réessayer')),
-  ]));
-
-  void _showSnack(String msg, Color color) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-      backgroundColor: color, behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
   }
 }

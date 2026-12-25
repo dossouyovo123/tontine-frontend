@@ -1,15 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import '../Core/app_theme.dart';
+import '../Core/ui_kit.dart';
 
-// ============================================================
-// PAGE GESTION DES DÉPENSES
-// ============================================================
+final _fmt = NumberFormat('#,###', 'fr_FR');
 
+/// Saisie d'une nouvelle dépense (multipart avec justificatif optionnel).
 class DepensesGestionPage extends StatefulWidget {
   const DepensesGestionPage({super.key});
   @override
@@ -17,29 +17,24 @@ class DepensesGestionPage extends StatefulWidget {
 }
 
 class _DepensesGestionPageState extends State<DepensesGestionPage> {
-  final _motifCtrl  = TextEditingController();
+  final _motifCtrl = TextEditingController();
   final _montantCtrl = TextEditingController();
-  final _notesCtrl  = TextEditingController();
+  final _notesCtrl = TextEditingController();
   DateTime _dateDepense = DateTime.now();
   File? _imageFile;
   bool _isSubmitting = false;
 
-  static const Color _primary = Color(0xFF12305A);
-  static const Color _accent  = Color(0xFFB42318);
-
   @override
   void dispose() {
-    _motifCtrl.dispose(); _montantCtrl.dispose(); _notesCtrl.dispose();
+    _motifCtrl.dispose();
+    _montantCtrl.dispose();
+    _notesCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-        source: ImageSource.gallery, imageQuality: 75);
-    if (picked != null) {
-      setState(() => _imageFile = File(picked.path));
-    }
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
+    if (picked != null) setState(() => _imageFile = File(picked.path));
   }
 
   Future<void> _pickDate() async {
@@ -54,235 +49,163 @@ class _DepensesGestionPageState extends State<DepensesGestionPage> {
 
   Future<void> _soumettre() async {
     if (_motifCtrl.text.trim().isEmpty) {
-      _showSnack('Motif obligatoire', Colors.red); return;
+      showAppSnack(context, 'Motif obligatoire', error: true);
+      return;
     }
     final montant = int.tryParse(_montantCtrl.text.trim());
     if (montant == null || montant <= 0) {
-      _showSnack('Montant invalide', Colors.red); return;
+      showAppSnack(context, 'Montant invalide', error: true);
+      return;
     }
 
     setState(() => _isSubmitting = true);
     try {
       await ApiService().creerDepense(
-        motif:       _motifCtrl.text.trim(),
-        montant:     montant,
+        motif: _motifCtrl.text.trim(),
+        montant: montant,
         dateDepense: DateFormat('yyyy-MM-dd').format(_dateDepense),
-        notes:       _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
-        imageFile:   _imageFile,
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        imageFile: _imageFile,
       );
 
-      _motifCtrl.clear(); _montantCtrl.clear(); _notesCtrl.clear();
+      _motifCtrl.clear();
+      _montantCtrl.clear();
+      _notesCtrl.clear();
       setState(() { _imageFile = null; _dateDepense = DateTime.now(); });
-      _showSnack('Dépense enregistrée ✓', Colors.green);
+      if (mounted) showAppSnack(context, 'Dépense enregistrée');
     } on ApiException catch (e) {
-      _showSnack(e.firstError ?? e.message, Colors.red);
+      if (mounted) showAppSnack(context, e.firstError ?? e.message, error: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,###', 'fr_FR');
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: AppBar(
-        backgroundColor: _accent,
-        elevation: 0, centerTitle: true,
-        title: const Text('Nouvelle Dépense',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-          // ── Icône header ────────────────────────────────────
-          Center(child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-                color: _accent.withOpacity(0.1), shape: BoxShape.circle),
-            child: Icon(Icons.receipt_long_rounded, color: _accent, size: 36),
-          )),
-          const SizedBox(height: 20),
-
-          // ── Motif ───────────────────────────────────────────
-          _label('Motif de la dépense *'),
-          const SizedBox(height: 6),
-          _field(_motifCtrl, 'Ex: Achat fournitures, Transport...',
-              Icons.edit_note_rounded),
-          const SizedBox(height: 16),
-
-          // ── Montant ─────────────────────────────────────────
-          _label('Montant (CFA) *'),
-          const SizedBox(height: 6),
-          _field(_montantCtrl, '0', Icons.payments_rounded,
-              type: TextInputType.number),
-          const SizedBox(height: 16),
-
-          // ── Date ────────────────────────────────────────────
-          _label('Date de la dépense'),
-          const SizedBox(height: 6),
-          GestureDetector(
-            onTap: _pickDate,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: const AppTopBar(title: 'Nouvelle dépense', subtitle: 'Sortie de caisse'),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SectionLabel('Détails'),
+            TextField(
+              controller: _motifCtrl,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Motif de la dépense',
+                hintText: 'Achat fournitures, transport...',
+                prefixIcon: Icon(Icons.edit_note_rounded),
               ),
-              child: Row(children: [
-                Icon(Icons.calendar_today_rounded, color: _primary, size: 20),
-                const SizedBox(width: 12),
-                Text(DateFormat('dd/MM/yyyy').format(_dateDepense),
-                    style: const TextStyle(fontSize: 15)),
-                const Spacer(),
-                Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
-              ]),
             ),
-          ),
-          const SizedBox(height: 16),
-
-          // ── Notes ───────────────────────────────────────────
-          _label('Notes (optionnel)'),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _notesCtrl,
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText: 'Informations supplémentaires...',
-              prefixIcon: Padding(
-                  padding: const EdgeInsets.only(bottom: 48),
-                  child: Icon(Icons.notes_rounded, color: _primary, size: 20)),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              fillColor: Colors.white, filled: true,
-              focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: _primary, width: 2)),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // ── Image justificative ─────────────────────────────
-          _label('Image justificative (optionnelle)'),
-          const SizedBox(height: 6),
-          GestureDetector(
-            onTap: _pickImage,
-            child: Container(
-              height: _imageFile != null ? null : 100,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                    color: _imageFile != null
-                        ? _primary.withOpacity(0.5)
-                        : Colors.grey.shade300,
-                    style: _imageFile != null
-                        ? BorderStyle.solid
-                        : BorderStyle.solid,
-                    width: _imageFile != null ? 2 : 1),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _montantCtrl,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Montant',
+                suffixText: 'CFA',
+                prefixIcon: Icon(Icons.payments_outlined),
               ),
-              child: _imageFile == null
-                  ? Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.add_photo_alternate_rounded,
-                      color: Colors.grey.shade400, size: 32),
-                  const SizedBox(height: 6),
-                  Text('Appuyez pour ajouter une image',
-                      style: TextStyle(
-                          color: Colors.grey.shade500, fontSize: 12)),
-                ],
-              )
-                  : Stack(children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.file(_imageFile!,
-                      width: double.infinity, fit: BoxFit.cover,
-                      height: 200),
-                ),
-                Positioned(top: 8, right: 8,
-                  child: GestureDetector(
-                    onTap: () => setState(() => _imageFile = null),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                          color: Colors.red, shape: BoxShape.circle),
-                      child: const Icon(Icons.close_rounded,
-                          color: Colors.white, size: 16),
-                    ),
-                  ),
-                ),
-              ]),
             ),
-          ),
-
-          const SizedBox(height: 28),
-
-          // ── Bouton soumettre ─────────────────────────────────
-          SizedBox(
-            width: double.infinity, height: 52,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: _accent,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14))),
+            const SizedBox(height: 12),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _pickDate,
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Date de la dépense',
+                  prefixIcon: Icon(Icons.event_outlined),
+                  suffixIcon: Icon(Icons.edit_calendar_outlined, color: AppColors.textMuted, size: 20),
+                ),
+                child: Text(DateFormat('EEEE d MMMM yyyy', 'fr_FR').format(_dateDepense),
+                    style: const TextStyle(fontSize: 15, color: AppColors.text)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Notes (facultatif)',
+                hintText: 'Informations supplémentaires...',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SectionLabel('Justificatif'),
+            _JustificatifPicker(
+              file: _imageFile,
+              onPick: _pickImage,
+              onRemove: () => setState(() => _imageFile = null),
+            ),
+            const SizedBox(height: 28),
+            FilledButton.icon(
               onPressed: _isSubmitting ? null : _soumettre,
               icon: _isSubmitting
-                  ? const SizedBox(width: 18, height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.save_rounded, color: Colors.white),
-              label: Text(_isSubmitting ? 'Enregistrement...' : 'ENREGISTRER LA DÉPENSE',
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.bold)),
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.check_rounded),
+              label: Text(_isSubmitting ? 'Enregistrement...' : 'Enregistrer la dépense'),
             ),
-          ),
-          const SizedBox(height: 20),
-        ]),
-      ),
-    );
-  }
-
-  Widget _label(String text) => Text(text,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13));
-
-  Widget _field(TextEditingController ctrl, String hint, IconData icon,
-      {TextInputType type = TextInputType.text}) =>
-      TextField(
-        controller: ctrl, keyboardType: type,
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: Icon(icon, size: 20, color: _primary),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          fillColor: Colors.white, filled: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: _primary, width: 2)),
+          ]),
         ),
       );
+}
 
-  void _showSnack(String msg, Color color) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-      backgroundColor: color, behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
+class _JustificatifPicker extends StatelessWidget {
+  final File? file;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+  const _JustificatifPicker({required this.file, required this.onPick, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    if (file == null) {
+      return AppCard(
+        onTap: onPick,
+        child: const Row(children: [
+          IconBadge(icon: Icons.add_photo_alternate_outlined, size: 40),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Ajouter une image',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+              SizedBox(height: 2),
+              Text('Photo du reçu ou de la facture (facultatif)',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ]),
+          ),
+        ]),
+      );
+    }
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Image.file(file!, height: 200, fit: BoxFit.cover),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          child: Row(children: [
+            const Icon(Icons.check_circle_outline_rounded, size: 18, color: AppColors.success),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text('Image jointe',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+            ),
+            TextButton(onPressed: onPick, child: const Text('Changer')),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+              onPressed: onRemove,
+              child: const Text('Retirer'),
+            ),
+          ]),
+        ),
+      ]),
+    );
   }
 }
 
-// ============================================================
-// PAGE HISTORIQUE DES DÉPENSES
-// ============================================================
-
+/// Historique des dépenses avec modification et suppression.
 class HistoriqueDepensesPage extends StatefulWidget {
   const HistoriqueDepensesPage({super.key});
   @override
@@ -291,56 +214,51 @@ class HistoriqueDepensesPage extends StatefulWidget {
 
 class _HistoriqueDepensesPageState extends State<HistoriqueDepensesPage> {
   List<Map<String, dynamic>> _depenses = [];
-  bool    _isLoading = true;
+  bool _isLoading = true;
   String? _error;
-  String  _searchQuery = '';
-
-  static const Color _accent  = Color(0xFFB42318);
-  static const Color _primary = Color(0xFF12305A);
+  String _searchQuery = '';
 
   @override
-  void initState() { super.initState(); _charger(); }
+  void initState() {
+    super.initState();
+    _charger();
+  }
 
   Future<void> _charger() async {
     setState(() { _isLoading = true; _error = null; });
     try {
       final res = await ApiService().getDepenses();
-      setState(() => _depenses = ((res['depenses'] as List?) ?? [])
-          .cast<Map<String, dynamic>>());
+      setState(() => _depenses = ((res['depenses'] as List?) ?? []).cast<Map<String, dynamic>>());
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {
-      setState(() => _error = 'Erreur réseau');
+      setState(() => _error = 'Impossible de joindre le serveur.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  List<Map<String, dynamic>> get _filtered => _depenses.where((d) =>
-      (d['motif'] as String? ?? '').toLowerCase()
-          .contains(_searchQuery.toLowerCase())).toList();
+  List<Map<String, dynamic>> get _filtered => _depenses
+      .where((d) => (d['motif'] as String? ?? '').toLowerCase().contains(_searchQuery.toLowerCase()))
+      .toList();
 
   int get _total => _depenses.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
 
-  // ── Supprimer ─────────────────────────────────────────────
   Future<void> _supprimer(Map<String, dynamic> d) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(children: [
-          Icon(Icons.delete_rounded, color: Colors.red.shade700),
-          const SizedBox(width: 10), const Text('Supprimer ?'),
-        ]),
-        content: Text(
-            'Supprimer la dépense "${d['motif']}" ?\nCette action est irréversible.'),
+      builder: (ctx) => AlertDialog(
+        icon: const IconBadge(icon: Icons.delete_outline_rounded, color: AppColors.danger, size: 52),
+        title: const Text('Supprimer cette dépense ?'),
+        content: Text('« ${d['motif']} » sera supprimée définitivement.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false),
-              child: const Text('NON')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('OUI', style: TextStyle(color: Colors.white)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
           ),
         ],
       ),
@@ -349,407 +267,368 @@ class _HistoriqueDepensesPageState extends State<HistoriqueDepensesPage> {
     try {
       await ApiService().supprimerDepense(d['id'] as int);
       setState(() => _depenses.removeWhere((x) => x['id'] == d['id']));
-      _showSnack('Dépense supprimée', Colors.green);
+      if (mounted) showAppSnack(context, 'Dépense supprimée');
     } on ApiException catch (e) {
-      _showSnack(e.message, Colors.red);
+      if (mounted) showAppSnack(context, e.message, error: true);
     }
   }
 
-  // ── Modifier ──────────────────────────────────────────────
-  void _showEditForm(Map<String, dynamic> d) {
-    final motifCtrl   = TextEditingController(text: d['motif'] ?? '');
-    final montantCtrl = TextEditingController(
-        text: (d['montant'] as int? ?? 0).toString());
-    final notesCtrl   = TextEditingController(text: d['notes'] ?? '');
-    DateTime date = DateTime.now();
-    try {
-      final parts = (d['date_depense'] as String? ?? '').split('/');
-      if (parts.length == 3) {
-        date = DateTime(int.parse(parts[2]),
-            int.parse(parts[1]), int.parse(parts[0]));
-      }
-    } catch (_) {}
-    File? newImage;
-    bool isSaving = false;
-
-    showModalBottomSheet(
+  Future<void> _modifier(Map<String, dynamic> d) async {
+    final updated = await showFormSheet<Map<String, dynamic>>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx2, setSheet) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx2).viewInsets.bottom),
-          child: Container(
-            decoration: const BoxDecoration(color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(child: Container(width: 40, height: 4,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(10)))),
-                  Row(children: [
-                    Icon(Icons.edit_rounded, color: _accent),
-                    const SizedBox(width: 10),
-                    const Text('Modifier la dépense',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                  ]),
-                  const SizedBox(height: 16),
-
-                  // Motif
-                  TextField(controller: motifCtrl,
-                      decoration: InputDecoration(labelText: 'Motif *',
-                        prefixIcon: Icon(Icons.edit_note_rounded, color: _primary),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        filled: true, fillColor: Colors.grey.shade50,
-                      )),
-                  const SizedBox(height: 12),
-
-                  // Montant
-                  TextField(controller: montantCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: 'Montant (CFA) *',
-                        prefixIcon: Icon(Icons.payments_rounded, color: _primary),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        filled: true, fillColor: Colors.grey.shade50,
-                      )),
-                  const SizedBox(height: 12),
-
-                  // Notes
-                  TextField(controller: notesCtrl, maxLines: 2,
-                      decoration: InputDecoration(labelText: 'Notes',
-                        prefixIcon: Icon(Icons.notes_rounded, color: _primary),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        filled: true, fillColor: Colors.grey.shade50,
-                      )),
-                  const SizedBox(height: 12),
-
-                  // Nouvelle image
-                  GestureDetector(
-                    onTap: () async {
-                      final picker = ImagePicker();
-                      final p = await picker.pickImage(
-                          source: ImageSource.gallery, imageQuality: 75);
-                      if (p != null) setSheet(() => newImage = File(p.path));
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                          color: Colors.grey.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade300)),
-                      child: Row(children: [
-                        Icon(Icons.photo_library_rounded, color: _primary, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(
-                          newImage != null
-                              ? 'Nouvelle image sélectionnée'
-                              : (d['has_image'] == true
-                              ? 'Modifier l\'image existante'
-                              : 'Ajouter une image'),
-                          style: TextStyle(color: newImage != null
-                              ? _primary : Colors.grey.shade500),
-                        )),
-                        if (newImage != null)
-                          GestureDetector(
-                            onTap: () => setSheet(() => newImage = null),
-                            child: const Icon(Icons.close_rounded,
-                                color: Colors.red, size: 18),
-                          ),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  SizedBox(width: double.infinity, height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: _accent,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12))),
-                      onPressed: isSaving ? null : () async {
-                        final montant = int.tryParse(montantCtrl.text.trim());
-                        if (motifCtrl.text.trim().isEmpty || montant == null) {
-                          _showSnack('Motif et montant requis', Colors.red);
-                          return;
-                        }
-                        setSheet(() => isSaving = true);
-                        try {
-                          final updated = await ApiService().modifierDepense(
-                            id:        d['id'] as int,
-                            motif:     motifCtrl.text.trim(),
-                            montant:   montant,
-                            notes:     notesCtrl.text.trim().isEmpty
-                                ? null : notesCtrl.text.trim(),
-                            imageFile: newImage,
-                          );
-                          final idx = _depenses.indexWhere(
-                                  (x) => x['id'] == d['id']);
-                          if (idx >= 0) setState(() => _depenses[idx] = updated);
-                          if (mounted) Navigator.pop(ctx);
-                          _showSnack('Dépense modifiée ✓', Colors.green);
-                        } on ApiException catch (e) {
-                          _showSnack(e.firstError ?? e.message, Colors.red);
-                        } finally {
-                          setSheet(() => isSaving = false);
-                        }
-                      },
-                      child: Text(isSaving ? 'Enregistrement...' : 'ENREGISTRER',
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ])),
-          ),
-        ),
-      ),
+      title: 'Modifier la dépense',
+      subtitle: 'Enregistrée le ${d['date_depense'] ?? ''}',
+      builder: (_) => _DepenseEditForm(depense: d),
     );
+    if (updated == null || !mounted) return;
+    final idx = _depenses.indexWhere((x) => x['id'] == d['id']);
+    if (idx >= 0) setState(() => _depenses[idx] = updated);
+    showAppSnack(context, 'Dépense modifiée');
   }
 
-  // ── Voir image ────────────────────────────────────────────
   void _voirImage(String imageUrl) {
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (_) => Dialog(
-        backgroundColor: Colors.transparent,
-        child: Stack(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Image.network(imageUrl, fit: BoxFit.contain),
-          ),
-          Positioned(top: 8, right: 8,
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: const BoxDecoration(
-                    color: Colors.black54, shape: BoxShape.circle),
-                child: const Icon(Icons.close_rounded,
-                    color: Colors.white, size: 20),
+      builder: (ctx) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+            child: Row(children: [
+              const Expanded(
+                child: Text('Justificatif',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.text)),
               ),
-            ),
+              IconButton(
+                tooltip: 'Fermer',
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+              ),
+            ]),
           ),
+          const Divider(),
+          Flexible(child: InteractiveViewer(child: Image.network(imageUrl, fit: BoxFit.contain))),
         ]),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,###', 'fr_FR');
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: AppBar(
-        backgroundColor: _accent,
-        elevation: 0, centerTitle: true,
-        title: const Text('Historique des Dépenses',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        actions: [
-          IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.white),
-              onPressed: _charger),
-        ],
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: _accent,
-        onPressed: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const DepensesGestionPage()))
-            .then((_) => _charger()),
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: const Text('AJOUTER', style: TextStyle(
-            color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
-      body: Column(children: [
-
-        // ── Total ────────────────────────────────────────────
-        Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-                colors: [Colors.red.shade800, Colors.red.shade600]),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _statCard('${fmt.format(_total)} CFA', 'Total dépenses', Colors.white),
-                Container(height: 30, width: 1,
-                    color: Colors.white.withOpacity(0.3)),
-                _statCard('${_depenses.length}', 'Dépenses', Colors.orangeAccent),
-              ]),
-        ),
-
-        // ── Recherche ─────────────────────────────────────────
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            onChanged: (v) => setState(() => _searchQuery = v),
-            decoration: InputDecoration(
-              hintText: 'Rechercher un motif...',
-              prefixIcon: Icon(Icons.search, color: _accent),
-              filled: true, fillColor: Colors.white,
-              contentPadding: EdgeInsets.zero,
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-
-        // ── Liste ─────────────────────────────────────────────
-        Expanded(
-          child: _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-              ? Center(child: Column(
-              mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.wifi_off, size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: Colors.grey.shade500)),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: _charger,
-                child: const Text('Réessayer')),
-          ]))
-              : _filtered.isEmpty
-              ? Center(child: Column(
-              mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.receipt_long_rounded,
-                size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            Text('Aucune dépense trouvée',
-                style: TextStyle(color: Colors.grey.shade400)),
-          ]))
-              : RefreshIndicator(
-            onRefresh: _charger,
-            child: ListView.builder(
-              itemCount: _filtered.length,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-              itemBuilder: (_, i) => _buildCard(_filtered[i], fmt),
-            ),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _buildCard(Map<String, dynamic> d, NumberFormat fmt) {
-    final hasImage = d['has_image'] == true;
+  void _ouvrirActions(Map<String, dynamic> d) {
     final imageUrl = d['image_url'] as String?;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8, offset: const Offset(0, 3))],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(children: [
-          // Icône catégorie
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-                color: _accent.withOpacity(0.1), shape: BoxShape.circle),
-            child: Icon(Icons.receipt_long_rounded, color: _accent, size: 20),
+    final hasImage = d['has_image'] == true;
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+            ),
           ),
-          const SizedBox(width: 12),
-
-          // Infos
-          Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(d['motif'] ?? '—',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            Text('Le ${d['date_depense'] ?? ''}',
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 11)),
-            if ((d['notes'] as String?)?.isNotEmpty == true)
-              Text(d['notes']!,
-                  style: TextStyle(color: Colors.grey.shade400,
-                      fontSize: 10, fontStyle: FontStyle.italic),
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-          ])),
-
-          // Montant + actions
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${fmt.format(d['montant'] ?? 0)} CFA',
-                style: TextStyle(color: _accent,
-                    fontWeight: FontWeight.bold, fontSize: 13)),
-            const SizedBox(height: 4),
-            Row(children: [
-              // Voir image
-              if (hasImage && imageUrl != null)
-                GestureDetector(
-                  onTap: () => _voirImage(imageUrl),
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    margin: const EdgeInsets.only(right: 4),
-                    decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(7)),
-                    child: Icon(Icons.visibility_rounded,
-                        color: Colors.blue.shade700, size: 15),
-                  ),
-                ),
-              // Modifier
-              GestureDetector(
-                onTap: () => _showEditForm(d),
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  margin: const EdgeInsets.only(right: 4),
-                  decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
-                      borderRadius: BorderRadius.circular(7)),
-                  child: Icon(Icons.edit_rounded,
-                      color: Colors.orange.shade700, size: 15),
-                ),
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(children: [
+              Expanded(
+                child: Text(d['motif'] as String? ?? '',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text)),
               ),
-              // Supprimer
-              GestureDetector(
-                onTap: () => _supprimer(d),
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(7)),
-                  child: Icon(Icons.delete_rounded,
-                      color: Colors.red.shade700, size: 15),
-                ),
-              ),
+              const SizedBox(width: 12),
+              Text('${_fmt.format(d['montant'] ?? 0)} CFA',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text)),
             ]),
+          ),
+          if ((d['notes'] as String?)?.isNotEmpty == true)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              child: Text(d['notes'] as String,
+                  style: const TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4)),
+            ),
+          const SizedBox(height: 16),
+          TileGroup(children: [
+            if (hasImage && imageUrl != null)
+              ActionTile(
+                icon: Icons.image_outlined,
+                title: 'Voir le justificatif',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _voirImage(imageUrl);
+                },
+              ),
+            ActionTile(
+              icon: Icons.edit_outlined,
+              title: 'Modifier',
+              onTap: () {
+                Navigator.pop(ctx);
+                _modifier(d);
+              },
+            ),
+            ActionTile(
+              icon: Icons.delete_outline_rounded,
+              title: 'Supprimer',
+              color: AppColors.danger,
+              onTap: () {
+                Navigator.pop(ctx);
+                _supprimer(d);
+              },
+            ),
           ]),
         ]),
       ),
     );
   }
 
-  Widget _statCard(String val, String label, Color color) =>
-      Column(children: [
-        Text(val, style: TextStyle(color: color,
-            fontWeight: FontWeight.bold, fontSize: 14)),
-        Text(label, style: const TextStyle(
-            color: Colors.white70, fontSize: 10)),
-      ]);
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppTopBar(
+          title: 'Dépenses',
+          subtitle: 'Historique des sorties de caisse',
+          actions: [AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _charger)],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const DepensesGestionPage()))
+              .then((_) => _charger()),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Nouvelle dépense', style: TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        body: RefreshIndicator(onRefresh: _charger, child: _contenu()),
+      );
 
-  void _showSnack(String msg, Color color) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-      backgroundColor: color, behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
+  Widget _contenu() {
+    if (_isLoading && _depenses.isEmpty) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return ListView(children: [
+        const SizedBox(height: 80),
+        EmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Chargement impossible',
+          message: _error,
+          actionLabel: 'Réessayer',
+          onAction: _charger,
+        ),
+      ]);
+    }
+
+    final items = _filtered;
+    final rows = <Widget>[];
+    String? mois;
+    for (final d in items) {
+      final m = _libelleMois(d['date_depense'] as String?);
+      if (m != mois) {
+        mois = m;
+        rows.add(SectionLabel(m));
+      }
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _DepenseCard(depense: d, onTap: () => _ouvrirActions(d)),
+      ));
+    }
+
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
+      HeroCard(
+        label: 'Total des dépenses',
+        value: '${_fmt.format(_total)} CFA',
+        caption: '${_depenses.length} dépense${_depenses.length > 1 ? 's' : ''} enregistrée${_depenses.length > 1 ? 's' : ''}',
+        icon: Icons.receipt_long_outlined,
+      ),
+      const SizedBox(height: 16),
+      AppSearchField(
+        hint: 'Rechercher un motif...',
+        onChanged: (v) => setState(() => _searchQuery = v),
+      ),
+      if (items.isEmpty) ...[
+        const SizedBox(height: 16),
+        AppCard(
+          child: EmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: _searchQuery.isEmpty ? 'Aucune dépense' : 'Aucune dépense trouvée',
+            message: _searchQuery.isEmpty
+                ? 'Les dépenses enregistrées apparaîtront ici.'
+                : 'Aucun motif ne correspond à « $_searchQuery ».',
+          ),
+        ),
+      ] else
+        ...rows,
+    ]);
+  }
+
+  /// `date_depense` arrive au format jj/mm/aaaa.
+  static String _libelleMois(String? raw) {
+    final parts = (raw ?? '').split('/');
+    if (parts.length == 3) {
+      final mois = int.tryParse(parts[1]);
+      final annee = int.tryParse(parts[2]);
+      if (mois != null && annee != null) {
+        return DateFormat('MMMM yyyy', 'fr_FR').format(DateTime(annee, mois));
+      }
+    }
+    return 'Sans date';
+  }
+}
+
+class _DepenseCard extends StatelessWidget {
+  final Map<String, dynamic> depense;
+  final VoidCallback onTap;
+  const _DepenseCard({required this.depense, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = depense;
+    final hasImage = d['has_image'] == true && d['image_url'] != null;
+    final notes = d['notes'] as String?;
+
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Row(children: [
+        const IconBadge(icon: Icons.receipt_long_outlined, color: AppColors.navy, size: 42),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(d['motif'] as String? ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+            const SizedBox(height: 2),
+            Text(
+              notes?.isNotEmpty == true ? '${d['date_depense'] ?? ''} · $notes' : 'Le ${d['date_depense'] ?? ''}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            if (hasImage) ...[
+              const SizedBox(height: 8),
+              const StatusPill(label: 'Justificatif', color: AppColors.success, icon: Icons.attach_file_rounded),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Text('${_fmt.format(d['montant'] ?? 0)} CFA',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+      ]),
+    );
+  }
+}
+
+/// Formulaire de modification ; renvoie la dépense mise à jour par le serveur.
+class _DepenseEditForm extends StatefulWidget {
+  final Map<String, dynamic> depense;
+  const _DepenseEditForm({required this.depense});
+
+  @override
+  State<_DepenseEditForm> createState() => _DepenseEditFormState();
+}
+
+class _DepenseEditFormState extends State<_DepenseEditForm> {
+  late final _motifCtrl = TextEditingController(text: widget.depense['motif'] as String? ?? '');
+  late final _montantCtrl =
+      TextEditingController(text: (widget.depense['montant'] as int? ?? 0).toString());
+  late final _notesCtrl = TextEditingController(text: widget.depense['notes'] as String? ?? '');
+  File? _newImage;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _motifCtrl.dispose();
+    _montantCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final p = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 75);
+    if (p != null && mounted) setState(() => _newImage = File(p.path));
+  }
+
+  Future<void> _enregistrer() async {
+    final montant = int.tryParse(_montantCtrl.text.trim());
+    if (_motifCtrl.text.trim().isEmpty || montant == null) {
+      showAppSnack(context, 'Motif et montant requis', error: true);
+      return;
+    }
+    setState(() => _isSaving = true);
+    try {
+      final updated = await ApiService().modifierDepense(
+        id: widget.depense['id'] as int,
+        motif: _motifCtrl.text.trim(),
+        montant: montant,
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        imageFile: _newImage,
+      );
+      if (mounted) Navigator.pop(context, updated);
+    } on ApiException catch (e) {
+      if (mounted) {
+        showAppSnack(context, e.firstError ?? e.message, error: true);
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hadImage = widget.depense['has_image'] == true;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        controller: _motifCtrl,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(labelText: 'Motif', prefixIcon: Icon(Icons.edit_note_rounded)),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _montantCtrl,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: const InputDecoration(
+            labelText: 'Montant', suffixText: 'CFA', prefixIcon: Icon(Icons.payments_outlined)),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _notesCtrl,
+        maxLines: 2,
+        decoration: const InputDecoration(labelText: 'Notes', alignLabelWithHint: true),
+      ),
+      const SizedBox(height: 12),
+      AppCard(
+        onTap: _pickImage,
+        padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+        child: Row(children: [
+          IconBadge(
+              icon: _newImage != null ? Icons.check_rounded : Icons.image_outlined,
+              color: _newImage != null ? AppColors.success : AppColors.navy,
+              size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              _newImage != null
+                  ? 'Nouvelle image sélectionnée'
+                  : (hadImage ? 'Remplacer l\'image existante' : 'Ajouter une image'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.text),
+            ),
+          ),
+          if (_newImage != null)
+            IconButton(
+              tooltip: 'Annuler la sélection',
+              onPressed: () => setState(() => _newImage = null),
+              icon: const Icon(Icons.close_rounded, color: AppColors.textMuted, size: 20),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 24),
+      FilledButton.icon(
+        onPressed: _isSaving ? null : _enregistrer,
+        icon: _isSaving
+            ? const SizedBox(
+                width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : const Icon(Icons.check_rounded),
+        label: Text(_isSaving ? 'Enregistrement...' : 'Enregistrer'),
+      ),
+    ]);
   }
 }
