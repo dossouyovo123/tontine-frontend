@@ -314,10 +314,12 @@ class ApiService {
       (await req('GET', semaine != null ? '/cotisations/semaine/$semaine' : '/cotisations/semaine'))
       as Map<String, dynamic>;
 
-  Future<Map<String, dynamic>> encaisser({required int membreId, required int numSemaine, int? annee}) async =>
+  /// Sans [montant], le serveur encaisse le reste dû de la semaine.
+  Future<Map<String, dynamic>> encaisser({required int membreId, required int numSemaine, int? annee, int? montant}) async =>
       (await req('POST', '/cotisations/encaisser', body: {
         'membre_id': membreId, 'num_semaine': numSemaine,
         if (annee != null) 'annee': annee,
+        if (montant != null) 'montant': montant,
       })) as Map<String, dynamic>;
 
   Future<void> annulerCotisation(int id, {String? motif}) async =>
@@ -520,6 +522,33 @@ class TontineStore extends ChangeNotifier {
 
   String? encaissePar(int membreId, int semaine) => encaissements[membreId]?[semaine];
 
+  /// membreId -> semaine -> montant déjà versé quand la semaine est partielle.
+  Map<int, Map<int, int>> versesPartiels = {};
+
+  int montantPartiel(int membreId, int semaine) => versesPartiels[membreId]?[semaine] ?? 0;
+
+  bool estPartiel(int membreId, int semaine) => statutSemaine(membreId, semaine) == 'partiel';
+
+  /// Applique la réponse du serveur après un versement : statut de la semaine et totaux du membre.
+  void appliquerVersement(int membreId, int semaine, Map<String, dynamic> res) {
+    final statut = res['statut'] as String? ?? 'paye';
+    cotisationsParMembre.putIfAbsent(membreId, () => {})[semaine] = statut;
+    if (statut == 'partiel') {
+      versesPartiels.putIfAbsent(membreId, () => {})[semaine] = res['montant'] as int? ?? 0;
+    } else {
+      versesPartiels[membreId]?.remove(semaine);
+      cotisationsSemaines.putIfAbsent(membreId, () => {}).add(semaine);
+    }
+    final infos = res['membre'] as Map<String, dynamic>?;
+    if (infos != null) {
+      for (final m in membres.where((e) => e.id == membreId)) {
+        m.semainesCotisees = infos['semaines_cotisees'] as int? ?? m.semainesCotisees;
+        m.totalCotiseCfa   = infos['total_cotise_cfa'] as int? ?? m.totalCotiseCfa;
+      }
+    }
+    notifyListeners();
+  }
+
   void reset() {
     membres               = [];
     tontines              = []; // ← NOUVEAU
@@ -527,6 +556,7 @@ class TontineStore extends ChangeNotifier {
     _cotisationIds        = {};
     cotisationsSemaines   = {};
     encaissements         = {};
+    versesPartiels        = {};
     isLoading             = false;
     errorMsg              = null;
     notifyListeners();
@@ -631,10 +661,18 @@ class TontineStore extends ChangeNotifier {
         final statut = item['statut'] as String? ?? 'impaye';
         final cotId  = item['cotisation_id'] as int?;
 
-        final ancien = cotisationsParMembre[mid]?[s];
+        final ancien        = cotisationsParMembre[mid]?[s];
+        final ancienPartiel = versesPartiels[mid]?[s] ?? 0;
         cotisationsParMembre.putIfAbsent(mid, () => {});
         cotisationsParMembre[mid]![s] = statut;
         if (cotId != null) saveCotisationId(mid, s, cotId);
+
+        final partiels = versesPartiels.putIfAbsent(mid, () => {});
+        if (statut == 'partiel') {
+          partiels[s] = item['montant_paye'] as int? ?? 0;
+        } else {
+          partiels.remove(s);
+        }
 
         final par = item['encaisse_par'] as String?;
         final a   = item['encaisse_a'] as String?;
@@ -645,12 +683,19 @@ class TontineStore extends ChangeNotifier {
           auteurs.remove(s);
         }
 
-        // Garde les totaux du membre cohérents quand un autre admin a encaissé ou annulé.
-        if (ancien != null && ancien != statut) {
+        // Garde les totaux du membre cohérents quand un autre admin a encaissé, complété ou annulé.
+        final nouveauPartiel = partiels[s] ?? 0;
+        if (ancien != null && (ancien != statut || ancienPartiel != nouveauPartiel)) {
+          for (final m in membres.where((e) => e.id == mid)) {
+            int argent(String st, int partiel) =>
+                st == 'paye' ? m.montantCotisation : (st == 'partiel' ? partiel : 0);
+            m.totalCotiseCfa   += argent(statut, nouveauPartiel) - argent(ancien, ancienPartiel);
+            m.semainesCotisees += (statut == 'paye' ? 1 : 0) - (ancien == 'paye' ? 1 : 0);
+          }
           if (statut == 'paye') {
-            encaisserLocal(mid, s);
-          } else if (ancien == 'paye') {
-            annulerLocal(mid, s);
+            cotisationsSemaines.putIfAbsent(mid, () => {}).add(s);
+          } else {
+            cotisationsSemaines[mid]?.remove(s);
           }
         }
       }
@@ -705,12 +750,17 @@ class TontineStore extends ChangeNotifier {
   }
 
   void annulerLocal(int membreId, int semaine) {
+    final etaitPartiel = cotisationsParMembre[membreId]?[semaine] == 'partiel';
+    final dejaVerse    = versesPartiels[membreId]?.remove(semaine) ?? 0;
     cotisationsParMembre[membreId]?[semaine] = 'impaye';
     cotisationsSemaines[membreId]?.remove(semaine);
 
     try {
       final m = membres.firstWhere((e) => e.id == membreId);
-      if (m.semainesCotisees > 0) {
+      if (etaitPartiel) {
+        // Une semaine partielle n'était pas comptée : on ne retire que l'argent versé.
+        m.totalCotiseCfa -= dejaVerse;
+      } else if (m.semainesCotisees > 0) {
         m.semainesCotisees--;
         m.totalCotiseCfa -= m.montantCotisation; // ← MODIFIÉ
         m.estEligibleMoto = m.semainesCotisees >= kSeuilEligibilite;

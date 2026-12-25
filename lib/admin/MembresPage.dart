@@ -1354,9 +1354,13 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                             week: '${c['num_semaine'] ?? ''}',
                             title: 'Semaine ${c['num_semaine']}',
                             subtitle: '${c['date_samedi'] ?? ''}',
-                            amount: '${_fmt.format(_montantMembre)} CFA',
-                            muted: true,
-                            pill: const StatusPill(label: 'Non encaissée', color: AppColors.danger),
+                            amount: c['statut'] == 'partiel'
+                                ? '${_fmt.format(c['montant'] ?? 0)} / ${_fmt.format(_montantMembre)} CFA'
+                                : '${_fmt.format(_montantMembre)} CFA',
+                            muted: c['statut'] != 'partiel',
+                            pill: c['statut'] == 'partiel'
+                                ? const StatusPill(label: 'Partiel', color: AppColors.warning)
+                                : const StatusPill(label: 'Non encaissée', color: AppColors.danger),
                           ),
                       ],
                       totalLabel: 'Montant non perçu',

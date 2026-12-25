@@ -85,15 +85,20 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
 
   // Actions
 
-  Future<void> _encaisser(Membre m) async {
+  Future<void> _encaisser(Membre m, {int? montant}) async {
     final sem = _sem;
+    final verse = montant ?? (m.montantCotisation - _store.montantPartiel(m.id, sem));
     setState(() => _enCours.add(m.id));
     try {
-      final res = await ApiService().encaisser(membreId: m.id, numSemaine: sem);
+      final res = await ApiService().encaisser(membreId: m.id, numSemaine: sem, montant: montant);
       final id = res['id'] as int?;
       if (id != null) _store.saveCotisationId(m.id, sem, id);
-      _store.encaisserLocal(m.id, sem);
-      _snackAnnulable('${m.nom} · ${_fmt.format(m.montantCotisation)} F encaissés',
+      _store.appliquerVersement(m.id, sem, res);
+      final reste = res['reste'] as int? ?? 0;
+      _snackAnnulable(
+          reste > 0
+              ? '${m.nom} · ${_fmt.format(verse)} F versés · reste ${_fmt.format(reste)} F'
+              : '${m.nom} · ${_fmt.format(verse)} F encaissés',
           () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
     } on ApiException catch (e) {
       if (e.statusCode == 409) {
@@ -128,6 +133,17 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     } finally {
       if (mounted) setState(() => _enCours.remove(m.id));
     }
+  }
+
+  Future<void> _autreMontant(Membre m) async {
+    final reste = m.montantCotisation - _store.montantPartiel(m.id, _sem);
+    final montant = await showFormSheet<int>(
+      context: context,
+      title: 'Autre montant',
+      subtitle: '${m.nom} · reste à payer ${_fmt.format(reste)} F sur ${_fmt.format(m.montantCotisation)} F',
+      builder: (_) => _MontantForm(reste: reste, fmt: _fmt),
+    );
+    if (montant != null) await _encaisser(m, montant: montant);
   }
 
   Future<void> _confirmerAnnulation(Membre m) async {
@@ -305,6 +321,13 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
               ),
           ],
         ),
+        const SizedBox(height: 8),
+        const Row(children: [
+          Icon(Icons.touch_app_outlined, size: 14, color: AppColors.textMuted),
+          SizedBox(width: 6),
+          Text('Appui long sur « Encaisser » pour un montant partiel',
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        ]),
         if (tontines.isNotEmpty) ...[
           const SizedBox(height: 10),
           SingleChildScrollView(
@@ -330,6 +353,8 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
 
   Widget _ligne(Membre m) {
     final paye    = _store.aPayeSemaine(m.id, _sem);
+    final partiel = _store.estPartiel(m.id, _sem);
+    final verse   = _store.montantPartiel(m.id, _sem);
     final enCours = _enCours.contains(m.id);
     final auteur  = paye ? _store.encaissePar(m.id, _sem) : null;
     final details = [
@@ -350,7 +375,20 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
                 style: const TextStyle(
                     fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
             const SizedBox(height: 2),
-            if (auteur != null)
+            if (partiel)
+              Row(children: [
+                const Icon(Icons.timelapse_rounded, size: 13, color: AppColors.warning),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                      'Partiel ${_fmt.format(verse)} / ${_fmt.format(m.montantCotisation)} F',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w600)),
+                ),
+              ])
+            else if (auteur != null)
               Row(children: [
                 const Icon(Icons.verified_rounded, size: 13, color: AppColors.success),
                 const SizedBox(width: 4),
@@ -379,15 +417,22 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
                       width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
               : paye
                   ? _PaidChip(onTap: () => _confirmerAnnulation(m))
-                  : FilledButton(
-                      onPressed: () => _encaisser(m),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(108, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  : GestureDetector(
+                      // Appui long : encaisser un montant inférieur à la mise.
+                      onLongPress: () => _autreMontant(m),
+                      child: FilledButton(
+                        onPressed: () => _encaisser(m),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: partiel ? AppColors.warning : AppColors.navy,
+                          minimumSize: const Size(108, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        child: Text(partiel
+                            ? 'Compléter ${_fmt.format(m.montantCotisation - verse)}'
+                            : 'Encaisser'),
                       ),
-                      child: const Text('Encaisser'),
                     ),
         ),
       ]),
@@ -515,4 +560,81 @@ class _TontineChip extends StatelessWidget {
           side: BorderSide(color: selected ? AppColors.navy : AppColors.border),
         ),
       );
+}
+
+
+/// Saisie d'un montant partiel : raccourcis + champ libre, borné au reste dû.
+class _MontantForm extends StatefulWidget {
+  final int reste;
+  final NumberFormat fmt;
+  const _MontantForm({required this.reste, required this.fmt});
+
+  @override
+  State<_MontantForm> createState() => _MontantFormState();
+}
+
+class _MontantFormState extends State<_MontantForm> {
+  final _ctrl = TextEditingController();
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  List<int> get _raccourcis {
+    final r = widget.reste;
+    return {500, 1000, r ~/ 2, r}.where((v) => v > 0 && v <= r).toList()..sort();
+  }
+
+  void _valider() {
+    final v = int.tryParse(_ctrl.text.replaceAll(RegExp(r'\D'), ''));
+    if (v == null || v <= 0) {
+      setState(() => _erreur = 'Saisissez un montant.');
+      return;
+    }
+    if (v > widget.reste) {
+      setState(() => _erreur = 'Le reste à payer est de ${widget.fmt.format(widget.reste)} F.');
+      return;
+    }
+    Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final v in _raccourcis)
+            ActionChip(
+              label: Text(v == widget.reste ? 'Tout (${widget.fmt.format(v)} F)' : '${widget.fmt.format(v)} F'),
+              onPressed: () => setState(() {
+                _ctrl.text = '$v';
+                _erreur = null;
+              }),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _valider(),
+          onChanged: (_) {
+            if (_erreur != null) setState(() => _erreur = null);
+          },
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+          decoration: InputDecoration(
+            labelText: 'Montant versé',
+            suffixText: 'F',
+            errorText: _erreur,
+          ),
+        ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          onPressed: _valider,
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Encaisser ce montant'),
+        ),
+      ]);
 }
