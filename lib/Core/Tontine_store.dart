@@ -679,6 +679,10 @@ class TontineStore extends ChangeNotifier {
   bool aPayeSemaine(int membreId, int semaine) =>
       cotisationsParMembre[membreId]?[semaine] == 'paye';
 
+  /// Le serveur renvoie 'non_du' pour une semaine d'avant l'inscription du membre.
+  bool estDuSemaine(int membreId, int semaine) =>
+      cotisationsParMembre[membreId]?[semaine] != 'non_du';
+
   String statutSemaine(int membreId, int semaine) =>
       cotisationsParMembre[membreId]?[semaine] ?? 'impaye';
 

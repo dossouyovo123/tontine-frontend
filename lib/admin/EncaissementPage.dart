@@ -67,7 +67,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
   int get _sem => _store.semaineCourante;
 
   List<Membre> get _actifs =>
-      _store.membres.where((m) => m.isActive && !m.aAbandonne).toList();
+      _store.membres.where((m) => m.isActive && !m.aAbandonne && _store.estDuSemaine(m.id, _sem)).toList();
 
   List<Membre> get _visibles {
     final q = _query.trim().toLowerCase();

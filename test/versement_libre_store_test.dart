@@ -39,4 +39,13 @@ void main() {
     expect(store.cotisationsParMembre[7], {6: 'impaye', 7: 'impaye'});
     expect(store.avanceJusquA(7), isNull);
   });
+
+  test('une semaine d\'avant l\'inscription n\'est pas due', () {
+    final store = TontineStore()..reset();
+    store.cotisationsParMembre[8] = {51: 'non_du', 52: 'paye'};
+
+    expect(store.estDuSemaine(8, 51), isFalse);
+    expect(store.estDuSemaine(8, 52), isTrue);
+    expect(store.estDuSemaine(9, 51), isTrue);
+  });
 }

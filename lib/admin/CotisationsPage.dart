@@ -46,7 +46,8 @@ class _CotisationsPageState extends State<CotisationsPage> {
   bool get _estSamediAujourdhui => DateTime.now().weekday == DateTime.saturday;
 
   List<Membre> get _membres =>
-      TontineStore().membres.where((m) => !m.aAbandonne && m.isActive).toList();
+      TontineStore().membres.where((m) => !m.aAbandonne && m.isActive
+          && TontineStore().estDuSemaine(m.id, TontineStore().semaineCourante)).toList();
 
   List<Membre> get _filtered => _membres.where((m) {
     final st = TontineStore().calculerStatut(m.id);
