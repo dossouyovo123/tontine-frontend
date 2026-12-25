@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
+import '../Core/app_theme.dart';
+import '../Core/ui_kit.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -15,17 +17,14 @@ class _DashboardPageState extends State<DashboardPage>
   bool    _isLoading = true;
   String? _error;
 
-  // ✅ GUARD 1 : un seul chargement par montage du widget
+  // GUARD 1 : un seul chargement par montage du widget
   bool _hasLoaded = false;
 
-  // ✅ GUARD 2 : une seule redirection vers /login possible
+  // GUARD 2 : une seule redirection vers /login possible
   bool _isNavigatingToLogin = false;
 
   late AnimationController _animCtrl;
   late Animation<double>   _fadeAnim;
-
-  static const Color _primary = Color(0xFF12305A);
-  static const Color _bg      = Color(0xFFF5F6F8);
 
   // ── Dates locales ─────────────────────────────────────────
   DateTime get _premierSamediJanvier {
@@ -69,7 +68,7 @@ class _DashboardPageState extends State<DashboardPage>
         vsync: this, duration: const Duration(milliseconds: 600));
     _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
 
-    // ✅ postFrameCallback : attend la fin du premier rendu avant de charger.
+    // postFrameCallback : attend la fin du premier rendu avant de charger.
     // Évite que _charger() parte avant que le token soit stable en mémoire
     // (cas où d'autres pages de l'IndexedStack font des appels simultanés).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -85,11 +84,11 @@ class _DashboardPageState extends State<DashboardPage>
 
   // ── Chargement — protégé contre re-entrance et double redirect ──
   Future<void> _charger({bool forceReload = false}) async {
-    // ✅ Ne relance pas si déjà en cours (sauf refresh explicite)
+    // Ne relance pas si déjà en cours (sauf refresh explicite)
     if (_isLoading && _hasLoaded && !forceReload) return;
     if (!mounted) return;
 
-    // ✅ Vérifier que le token existe AVANT l'appel API
+    // Vérifier que le token existe AVANT l'appel API
     final token = await ApiService().getToken();
     if (token == null || token.isEmpty) {
       _redirectLogin();
@@ -112,7 +111,7 @@ class _DashboardPageState extends State<DashboardPage>
       if (!mounted) return;
 
       if (e.isUnauthorized) {
-        // ✅ GUARD 2 en action : une seule redirection possible
+        // GUARD 2 en action : une seule redirection possible
         _redirectLogin();
         return;
       }
@@ -144,37 +143,34 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        title: const Text("Tableau de bord",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: _primary,
-        centerTitle: true,
-        elevation: 0,
+      appBar: AppTopBar(
+        title: 'Tableau de bord',
+        subtitle: 'Vue d\'ensemble de la tontine',
+        showBack: false,
         actions: [
           _isLoading
               ? const Padding(
-            padding: EdgeInsets.all(14),
-            child: SizedBox(width: 20, height: 20,
-                child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2)),
-          )
-              : IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-            onPressed: _rafraichir,
-          ),
+                  padding: EdgeInsets.only(left: 6, right: 8),
+                  child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
+                )
+              : AppBarAction(
+                  icon: Icons.refresh_rounded,
+                  tooltip: 'Actualiser',
+                  onPressed: _rafraichir,
+                ),
         ],
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       body: RefreshIndicator(
-        color: _primary,
+        color: AppColors.navy,
         onRefresh: _rafraichir,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: CircularProgressIndicator(color: AppColors.navy))
             : _error != null
-            ? _buildError()
-            : _buildBody(context),
+                ? _buildError()
+                : _buildBody(context),
       ),
     );
   }
@@ -183,7 +179,7 @@ class _DashboardPageState extends State<DashboardPage>
   Widget _buildBody(BuildContext context) {
     final fmt  = NumberFormat('#,###', 'fr_FR');
     final data = _data;
-    if (data == null) return const Center(child: CircularProgressIndicator());
+    if (data == null) return const Center(child: CircularProgressIndicator(color: AppColors.navy));
 
     final m        = (data['membres']  as Map?) ?? {};
     final total    = safeInt(m['total']);
@@ -202,266 +198,180 @@ class _DashboardPageState extends State<DashboardPage>
     final sanctEncaisse = safeInt(t['sanctions_encaisse']);
     final sanctAttente  = safeInt(t['sanctions_en_attente']);
 
+    String f(int v) => '${fmt.format(v)} F';
+
     return FadeTransition(
       opacity: _fadeAnim,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-          _buildSemaineHeader(context),
-          const SizedBox(height: 22),
+          _buildHero(collecte: collecte, nbPayes: nbPayes, nbRetard: nbRetard, actifs: actifs, f: f),
+          const SizedBox(height: 12),
+          _buildCalendrier(),
 
-          _buildSectionTitle(Icons.today_rounded, "Collecte de la semaine"),
-          const SizedBox(height: 10),
-          _grid3([
-            _buildStatCard('$nbPayes',              'Payés', const Color(0xFF2E8B57), Icons.check_circle_rounded),
-            _buildStatCard('$nbRetard',             'En retard',     const Color(0xFFB42318), Icons.warning_amber_rounded),
-            _buildStatCard('${fmt.format(collecte)} F', 'Collecté',  const Color(0xFF1E4A85), Icons.savings_rounded),
+          const SectionLabel('Collecte de la semaine'),
+          StatGrid(columns: 3, children: [
+            StatTile(value: '$nbPayes', label: 'Payés',
+                icon: Icons.check_circle_outline_rounded, color: AppColors.success),
+            StatTile(value: '$nbRetard', label: 'En retard',
+                icon: Icons.schedule_rounded, color: AppColors.danger),
+            StatTile(value: f(collecte), label: 'Collecté',
+                icon: Icons.savings_outlined, color: AppColors.navy),
           ]),
 
-          const SizedBox(height: 22),
-
-          _buildSectionTitle(Icons.people_alt_rounded, "Annuaire des Membres"),
-          const SizedBox(height: 10),
-          _grid2([
-            _buildStatCard('$total',    'Total Membres',    const Color(0xFF3949AB), Icons.group_add_rounded),
-            _buildStatCard('$actifs',   'Membres Actifs',   const Color(0xFF1E4A85), Icons.people_alt_rounded),
-            _buildStatCard('$inactifs', 'Membres Inactifs', Colors.blueGrey,         Icons.pause_circle_rounded),
-            _buildStatCard('$abandons', 'Abandons',         const Color(0xFF8E24AA), Icons.exit_to_app_rounded),
+          const SectionLabel('Membres'),
+          StatGrid(children: [
+            StatTile(value: '$total', label: 'Total membres',
+                icon: Icons.groups_outlined, color: AppColors.navy),
+            StatTile(value: '$actifs', label: 'Membres actifs',
+                icon: Icons.how_to_reg_outlined, color: AppColors.success),
+            StatTile(value: '$inactifs', label: 'Membres inactifs',
+                icon: Icons.pause_circle_outline_rounded, color: AppColors.textMuted),
+            StatTile(value: '$abandons', label: 'Abandons',
+                icon: Icons.person_off_outlined, color: AppColors.warning),
           ]),
 
-          const SizedBox(height: 22),
-
-          _buildSectionTitle(Icons.account_balance_wallet_rounded, "Bilan Financier"),
-          const SizedBox(height: 10),
-          _grid2([
-            _buildStatCard('${fmt.format(cots)} F',   'Total Cotisations',   const Color(0xFF2E8B57), Icons.arrow_downward_rounded),
-            _buildStatCard('${fmt.format(distrs)} F', 'Total Distributions', const Color(0xFFB7791F), Icons.outbox_rounded),
-          ]),
-          const SizedBox(height: 10),
-          _buildSubSectionTitle(Icons.gavel_rounded, "Sanctions"),
-          const SizedBox(height: 8),
-          _grid2([
-            _buildStatCard('${fmt.format(sanctEncaisse)} F', 'Sanctions Payées',     const Color(0xFF00897B), Icons.check_circle_outline_rounded),
-            _buildStatCard('${fmt.format(sanctAttente)} F',  'Sanctions en attente', const Color(0xFFB42318), Icons.hourglass_top_rounded),
+          const SectionLabel('Bilan financier'),
+          StatGrid(children: [
+            StatTile(value: f(cots), label: 'Total cotisations',
+                icon: Icons.south_west_rounded, color: AppColors.success),
+            StatTile(value: f(distrs), label: 'Total distributions',
+                icon: Icons.north_east_rounded, color: AppColors.navy),
           ]),
 
-          const SizedBox(height: 22),
-
-          _buildSectionTitle(Icons.stars_rounded, "Bénéfices & Dépenses"),
-          const SizedBox(height: 10),
-          _grid2([
-            _buildStatCard(
-              '${fmt.format(safeInt(data['benefices']?['total']))} F',
-              'Bénéfices 52 sem.',
-              const Color(0xFFB7791F),
-              Icons.stars_rounded,
-            ),
-            _buildStatCard(
-              '${fmt.format(safeInt(data['depenses']?['total']))} F',
-              'Total Dépenses',
-              const Color(0xFFB42318),
-              Icons.receipt_long_rounded,
-            ),
+          const SectionLabel('Sanctions'),
+          StatGrid(children: [
+            StatTile(value: f(sanctEncaisse), label: 'Sanctions payées',
+                icon: Icons.task_alt_rounded, color: AppColors.success),
+            StatTile(value: f(sanctAttente), label: 'Sanctions en attente',
+                icon: Icons.hourglass_empty_rounded, color: AppColors.danger),
           ]),
-          const SizedBox(height: 28),
+
+          const SectionLabel('Bénéfices et dépenses'),
+          StatGrid(children: [
+            StatTile(value: f(safeInt(data['benefices']?['total'])), label: 'Bénéfices 52 sem.',
+                icon: Icons.trending_up_rounded, color: AppColors.gold),
+            StatTile(value: f(safeInt(data['depenses']?['total'])), label: 'Total dépenses',
+                icon: Icons.receipt_long_outlined, color: AppColors.danger),
+          ]),
+
+          const SizedBox(height: 24),
           Center(child: Text(
-            "Mise à jour : ${TimeOfDay.now().format(context)}",
-            style: const TextStyle(
-                color: Colors.grey, fontSize: 12, fontStyle: FontStyle.italic),
+            'Mise à jour à ${TimeOfDay.now().format(context)}',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
           )),
         ]),
       ),
     );
   }
 
-  // ── GRILLES ───────────────────────────────────────────────
-  Widget _grid2(List<Widget> children) => GridView.count(
-    crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
-    shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-    childAspectRatio: 1.15, children: children,
-  );
-
-  Widget _grid3(List<Widget> children) => GridView.count(
-    crossAxisCount: 3, crossAxisSpacing: 9, mainAxisSpacing: 9,
-    shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-    childAspectRatio: 0.92, children: children,
-  );
-
-  // ── EN-TÊTE SEMAINE ───────────────────────────────────────
-  Widget _buildSemaineHeader(BuildContext context) {
-    final pct = _semaineCourante / 52.0;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [Color(0xFF0B1E3D), Color(0xFF12305A)],
-            begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [BoxShadow(
-            color: _primary.withOpacity(0.3),
-            blurRadius: 12, offset: const Offset(0, 5))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Semaine en cours',
-                style: TextStyle(color: Colors.white60, fontSize: 11)),
-            const SizedBox(height: 2),
-            Text('Semaine $_semaineCourante / 52',
-                style: const TextStyle(
-                    color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-          ]),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              const Text('Samedi collecte',
-                  style: TextStyle(color: Colors.white60, fontSize: 9)),
-              const SizedBox(height: 2),
-              Text(_dateSamediCourant,
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-            ]),
+  // ── EN-TÊTE : COLLECTE DE LA SEMAINE ──────────────────────
+  Widget _buildHero({
+    required int collecte,
+    required int nbPayes,
+    required int nbRetard,
+    required int actifs,
+    required String Function(int) f,
+  }) {
+    final attendus = nbPayes + nbRetard > 0 ? nbPayes + nbRetard : actifs;
+    final ratio = attendus > 0 ? (nbPayes / attendus).clamp(0.0, 1.0) : 0.0;
+    return HeroCard(
+      label: 'Semaine $_semaineCourante · samedi $_dateSamediCourant',
+      value: f(collecte),
+      caption: 'Collecté cette semaine',
+      icon: Icons.account_balance_outlined,
+      footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('$nbPayes sur $attendus membres ont payé',
+                style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600)),
           ),
+          Text('${(ratio * 100).toStringAsFixed(0)} %',
+              style: const TextStyle(
+                  color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
-        const SizedBox(height: 14),
-        if (!_estSamediAujourdhui)
-          Row(children: [
-            const Icon(Icons.arrow_forward_rounded, color: Colors.white54, size: 13),
-            const SizedBox(width: 5),
-            const Text('Prochain samedi : ',
-                style: TextStyle(color: Colors.white60, fontSize: 11)),
-            Text(_dateSamediSuivant,
-                style: const TextStyle(
-                    color: Colors.greenAccent,
-                    fontSize: 12, fontWeight: FontWeight.bold)),
-          ])
-        else
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-                color: Colors.greenAccent.withOpacity(0.18),
-                borderRadius: BorderRadius.circular(8)),
-            child: const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.celebration_rounded, color: Colors.greenAccent, size: 13),
-              SizedBox(width: 5),
-              Text("Journée de collecte aujourd'hui !",
-                  style: TextStyle(
-                      color: Colors.greenAccent,
-                      fontSize: 11, fontWeight: FontWeight.bold)),
-            ]),
-          ),
-        const SizedBox(height: 14),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('${(pct * 100).toStringAsFixed(0)}% de l\'année',
-              style: const TextStyle(color: Colors.white70, fontSize: 10)),
-          Text('$_semaineCourante / 52 semaines',
-              style: const TextStyle(color: Colors.white54, fontSize: 10)),
-        ]),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
-            value: pct, minHeight: 6,
-            backgroundColor: Colors.white.withOpacity(0.2),
-            valueColor: const AlwaysStoppedAnimation<Color>(Colors.greenAccent),
+            value: ratio,
+            minHeight: 4,
+            backgroundColor: Colors.white.withValues(alpha: 0.15),
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.gold),
           ),
         ),
       ]),
     );
   }
 
-  // ── TITRES ────────────────────────────────────────────────
-  Widget _buildSectionTitle(IconData icon, String label) => Row(children: [
-    Icon(icon, color: _primary, size: 20),
-    const SizedBox(width: 8),
-    Text(label, style: const TextStyle(
-        fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)),
-  ]);
-
-  Widget _buildSubSectionTitle(IconData icon, String label) => Row(children: [
-    Icon(icon, color: Colors.black38, size: 15),
-    const SizedBox(width: 6),
-    Text(label, style: const TextStyle(
-        fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black45)),
-  ]);
-
-  // ── CARTE STAT ────────────────────────────────────────────
-  Widget _buildStatCard(String value, String title, Color color, IconData icon) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [color, color.withOpacity(0.8)]),
-        boxShadow: [BoxShadow(
-            color: color.withOpacity(0.28),
-            blurRadius: 8, offset: const Offset(0, 4))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(children: [
-          Positioned(right: -8, bottom: -8,
-              child: Icon(icon, size: 58, color: Colors.white.withOpacity(0.10))),
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      shape: BoxShape.circle),
-                  child: Icon(icon, color: Colors.white, size: 15),
-                ),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(value,
-                      style: const TextStyle(
-                          color: Colors.white, fontSize: 16,
-                          fontWeight: FontWeight.bold),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 2),
-                  Text(title,
-                      style: TextStyle(
-                          color: Colors.white.withOpacity(0.92),
-                          fontSize: 10, fontWeight: FontWeight.w500),
-                      maxLines: 2, overflow: TextOverflow.ellipsis),
-                ]),
-              ],
-            ),
+  // ── CALENDRIER DE L'ANNÉE ─────────────────────────────────
+  Widget _buildCalendrier() {
+    final pct = _semaineCourante / 52.0;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconBadge(
+            icon: _estSamediAujourdhui ? Icons.event_available_outlined : Icons.event_outlined,
+            color: _estSamediAujourdhui ? AppColors.success : AppColors.navy,
+            size: 36,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                _estSamediAujourdhui ? 'Journée de collecte' : 'Prochain samedi',
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _estSamediAujourdhui ? 'Aujourd\'hui' : _dateSamediSuivant,
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text),
+              ),
+            ]),
+          ),
+          StatusPill(
+            label: 'Semaine $_semaineCourante / 52',
+            color: AppColors.navy,
           ),
         ]),
-      ),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: pct,
+            minHeight: 4,
+            backgroundColor: AppColors.border,
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.navy),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text('${(pct * 100).toStringAsFixed(0)} % de l\'année écoulée',
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+      ]),
     );
   }
 
   // ── ERREUR ────────────────────────────────────────────────
-  Widget _buildError() => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(Icons.wifi_off_rounded, size: 60, color: Colors.grey.shade300),
-        const SizedBox(height: 12),
-        Text(_error!, style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-            textAlign: TextAlign.center),
-        const SizedBox(height: 20),
-        ElevatedButton.icon(
-          onPressed: _rafraichir,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Réessayer'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _primary, foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+  Widget _buildError() => LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: EmptyState(
+              icon: Icons.cloud_off_outlined,
+              title: 'Tableau de bord indisponible',
+              message: _error,
+              actionLabel: 'Réessayer',
+              onAction: _rafraichir,
+            ),
           ),
         ),
-      ]),
-    ),
-  );
+      );
 }

@@ -9,7 +9,7 @@ class AppColors {
   static const navyDark   = Color(0xFF0B1E3D);
   static const navyLight  = Color(0xFF1E4A85);
   static const gold       = Color(0xFFC9A24B);
-  static const background = Color(0xFFF5F6F8);
+  static const background = Color(0xFFEFF2F6);
   static const surface    = Colors.white;
   static const border     = Color(0xFFE4E7EC);
   static const text       = Color(0xFF101828);
@@ -37,7 +37,7 @@ class AppTheme {
       displayColor: AppColors.text,
     );
 
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(14);
 
     return base.copyWith(
       scaffoldBackgroundColor: AppColors.background,
@@ -112,11 +112,11 @@ class AppTheme {
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

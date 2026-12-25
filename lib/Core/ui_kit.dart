@@ -146,8 +146,8 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
         color: color ?? AppColors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: borderColor ?? AppColors.border),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: borderColor ?? AppColors.border.withValues(alpha: 0.6)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -179,7 +179,7 @@ class HeroCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(
             colors: [AppColors.navyDark, AppColors.navy, AppColors.navyLight],
             begin: Alignment.topLeft,
@@ -575,4 +575,83 @@ void showAppSnack(BuildContext context, String message, {bool error = false}) {
 Future<void> copyWithSnack(BuildContext context, String text, String confirmation) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (context.mounted) showAppSnack(context, confirmation);
+}
+
+/// Entrée de la barre de navigation flottante.
+class NavItem {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  const NavItem(this.icon, this.selectedIcon, this.label);
+}
+
+/// Barre de navigation flottante sombre, onglet actif en or.
+class FloatingNavBar extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final List<NavItem> items;
+
+  const FloatingNavBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+          child: Container(
+            height: 68,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: AppColors.navyDark,
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: Row(children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(child: _NavButton(item: items[i], selected: i == currentIndex, onTap: () => onTap(i))),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _NavButton extends StatelessWidget {
+  final NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavButton({required this.item, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.gold : Colors.white.withValues(alpha: 0.55);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.gold.withValues(alpha: 0.16) : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(selected ? item.selectedIcon : item.icon, color: color, size: 22),
+        ),
+        const SizedBox(height: 4),
+        Text(item.label,
+            maxLines: 1,
+            overflow: TextOverflow.fade,
+            softWrap: false,
+            style: TextStyle(
+                color: color,
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+      ]),
+    );
+  }
 }
