@@ -394,11 +394,21 @@ class ApiService {
   Future<Map<String, dynamic>> getDistributions({int? membreId}) =>
       _toutesLesPages(membreId != null ? '/distributions?membre_id=$membreId' : '/distributions');
 
-  Future<Map<String, dynamic>> creerDistribution({required int membreId, required int montant, required String date, String? note}) async =>
+  Future<Map<String, dynamic>> creerDistribution({
+    required int membreId,
+    required int montant,
+    required String date,
+    required String signature,
+    String? note,
+  }) async =>
       (await req('POST', '/distributions', body: {
         'membre_id': membreId, 'montant': montant, 'date_distribution': date,
+        'signature': signature,
         if (note != null) 'note': note,
       })) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> getDistribution(int id) async =>
+      (await req('GET', '/distributions/$id')) as Map<String, dynamic>;
 
   Future<void> supprimerDistribution(int id) async => req('DELETE', '/distributions/$id');
 

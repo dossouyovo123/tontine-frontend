@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
+import 'RecuDistribution.dart';
 
 /// Onglet Distributions : saisie d'une remise et historique des versements.
 class DistributionsPage extends StatefulWidget {
@@ -114,16 +115,9 @@ class _DistributionsPageState extends State<DistributionsPage> {
 
     final dateApi = DateFormat('yyyy-MM-dd').format(dateParsed);
 
-    final ok = await _confirm(
-      titre: 'Confirmer la distribution',
-      lignes: [
-        ('Bénéficiaire', _selectedMembre!.nom),
-        ('Montant', '${_fmt.format(montant)} CFA'),
-        ('Date', dateSaisie),
-        if (_noteCtrl.text.trim().isNotEmpty) ('Note', _noteCtrl.text.trim()),
-      ],
-    );
-    if (!ok) return;
+    final signature = await signerRecu(context,
+        nom: _selectedMembre!.nom, montant: montant, date: dateSaisie);
+    if (signature == null) return;
 
     setState(() => _isSaving = true);
     try {
@@ -131,6 +125,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
         membreId: _selectedMembre!.id,
         montant: montant,
         date: dateApi,
+        signature: signature,
         note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
       );
       if (mounted) {
@@ -169,31 +164,6 @@ class _DistributionsPageState extends State<DistributionsPage> {
         ],
       ),
     );
-  }
-
-  Future<bool> _confirm({required String titre, required List<(String, String)> lignes}) async {
-    return await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(titre),
-        content: AppCard(
-          color: AppColors.background,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [for (final l in lignes) _DetailRow(label: l.$1, value: l.$2)],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmer'),
-          ),
-        ],
-      ),
-    ) ?? false;
   }
 
   // Localizations.override : la locale FR est injectée ici pour ne pas
@@ -394,9 +364,11 @@ class _DistributionRow extends StatelessWidget {
     final montant = d['montant'] as int? ?? 0;
     final date = (d['date_distribution'] ?? '').toString();
     final note = d['note'] as String? ?? '';
+    final signee = d['signee'] == true;
 
     return AppCard(
       padding: const EdgeInsets.all(14),
+      onTap: d['id'] is int ? () => voirRecu(context, d['id'] as int) : null,
       child: Row(children: [
         InitialsAvatar(name: nom, size: 42),
         const SizedBox(width: 12),
@@ -409,6 +381,10 @@ class _DistributionRow extends StatelessWidget {
             const SizedBox(height: 2),
             Text('Remis le ${_dateFr(date)}',
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            const SizedBox(height: 6),
+            StatusPill(
+                label: signee ? 'Signée' : 'Non signée',
+                color: signee ? AppColors.success : AppColors.warning),
             if (note.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(note,

@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../Core/Tontine_store.dart';
+import 'RecuDistribution.dart';
 import '../Core/app_theme.dart';
 import '../Core/tontine_picker_widget.dart';
 import '../Core/ui_kit.dart';
@@ -1409,9 +1410,15 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                         for (final d in _distributions)
                           _LedgerRow(
                             icon: Icons.south_west_rounded,
-                            title: '${d['note'] ?? 'Distribution'}',
+                            title: (d['note'] as String?)?.isNotEmpty == true ? d['note'] as String : 'Distribution',
                             subtitle: 'Le ${d['date_distribution'] ?? ''}',
                             amount: '${_fmt.format(d['montant'] ?? 0)} CFA',
+                            pill: d['signee'] == true
+                                ? const StatusPill(label: 'Signée', color: AppColors.success)
+                                : const StatusPill(label: 'Non signée', color: AppColors.warning),
+                            onTap: ApiService().estPrincipal && d['id'] is int
+                                ? () => voirRecu(context, d['id'] as int)
+                                : null,
                           ),
                       ],
                       totalLabel: 'Total reçu',
@@ -1625,6 +1632,7 @@ class _LedgerRow {
   final IconData? icon;
   final StatusPill? pill;
   final bool muted;
+  final VoidCallback? onTap;
   const _LedgerRow({
     required this.title,
     required this.subtitle,
@@ -1633,6 +1641,7 @@ class _LedgerRow {
     this.icon,
     this.pill,
     this.muted = false,
+    this.onTap,
   });
 }
 
@@ -1687,7 +1696,12 @@ class _Ledger extends StatelessWidget {
     return AppCard(padding: EdgeInsets.zero, child: Column(children: children));
   }
 
-  Widget _row(_LedgerRow r) => Padding(
+  Widget _row(_LedgerRow r) => InkWell(
+        onTap: r.onTap,
+        child: _contenu(r),
+      );
+
+  Widget _contenu(_LedgerRow r) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(children: [
           Container(
