@@ -556,19 +556,94 @@ Future<T?> showFormSheet<T>({
       ),
     );
 
-/// Message bref en bas d'écran, coloré selon le ton.
+/// Message bref en haut d'écran, au-dessus des feuilles, dialogues et du clavier.
 void showAppSnack(BuildContext context, String message, {bool error = false}) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Row(children: [
-        Icon(error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-            color: Colors.white, size: 18),
-        const SizedBox(width: 10),
-        Expanded(child: Text(message)),
-      ]),
-      backgroundColor: error ? AppColors.danger : AppColors.navyDark,
-    ));
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  _toastActif?.remove();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => _Toast(
+      message: message,
+      error: error,
+      onDone: () {
+        if (_toastActif == entry) _toastActif = null;
+        if (entry.mounted) entry.remove();
+      },
+    ),
+  );
+  _toastActif = entry;
+  overlay.insert(entry);
+}
+
+OverlayEntry? _toastActif;
+
+class _Toast extends StatefulWidget {
+  final String message;
+  final bool error;
+  final VoidCallback onDone;
+  const _Toast({required this.message, required this.error, required this.onDone});
+
+  @override
+  State<_Toast> createState() => _ToastState();
+}
+
+class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 220))..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(Duration(milliseconds: widget.error ? 4000 : 2600), _fermer);
+  }
+
+  Future<void> _fermer() async {
+    if (!mounted) return;
+    await _ctrl.reverse();
+    widget.onDone();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+        top: MediaQuery.of(context).padding.top + 10,
+        left: 14,
+        right: 14,
+        child: FadeTransition(
+          opacity: _ctrl,
+          child: SlideTransition(
+            position: Tween(begin: const Offset(0, -0.4), end: Offset.zero)
+                .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut)),
+            child: Material(
+              color: widget.error ? AppColors.danger : AppColors.navyDark,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: _fermer,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(children: [
+                    Icon(widget.error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+                        color: widget.error ? Colors.white : AppColors.gold, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(widget.message,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// Copie un texte et confirme par un message.

@@ -65,12 +65,12 @@ class _MembresPageState extends State<MembresPage> {
 
   Future<void> _saveMembre([Membre? membre]) async {
     if (_nomCtrl.text.trim().isEmpty || _professionCtrl.text.trim().isEmpty) {
-      showAppSnack(context, 'Nom et profession obligatoires', error: true);
+      showAppSnack(context, 'Le nom et la profession sont obligatoires.', error: true);
       return;
     }
     // Tontine obligatoire uniquement à la création
     if (membre == null && _selectedTontine == null) {
-      showAppSnack(context, 'Veuillez sélectionner une tontine', error: true);
+      showAppSnack(context, 'Choisissez la tontine du membre.', error: true);
       return;
     }
 
@@ -101,6 +101,8 @@ class _MembresPageState extends State<MembresPage> {
       }
     } on ApiException catch (e) {
       if (mounted) showAppSnack(context, e.firstError ?? e.message, error: true);
+    } catch (_) {
+      if (mounted) showAppSnack(context, 'Impossible de joindre le serveur.', error: true);
     }
   }
 
