@@ -563,27 +563,6 @@ class _MembrePickerSheetState extends State<_MembrePickerSheet> {
   }
 }
 
-/// Ligne libellé / valeur d'un récapitulatif de confirmation.
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _DetailRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(value,
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.text)),
-          ),
-        ]),
-      );
-}
-
 String _dateFr(String raw) {
   final d = DateTime.tryParse(raw);
   return d == null ? raw : DateFormat('d MMM yyyy', 'fr_FR').format(d);

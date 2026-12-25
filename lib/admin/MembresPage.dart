@@ -10,7 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../Core/Tontine_store.dart';
 import 'RecuDistribution.dart';
 import '../Core/app_theme.dart';
-import '../Core/tontine_picker_widget.dart';
+import 'FormulaireMembrePage.dart';
 import '../Core/ui_kit.dart';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
@@ -26,13 +26,6 @@ class _MembresPageState extends State<MembresPage> {
   String _searchQuery = '';
   String _filterType  = 'Tous';
 
-  TontineModel? _selectedTontine;
-
-  final _nomCtrl        = TextEditingController();
-  final _telCtrl        = TextEditingController();
-  final _adresseCtrl    = TextEditingController();
-  final _professionCtrl = TextEditingController();
-
   @override
   void initState() {
     super.initState();
@@ -42,14 +35,6 @@ class _MembresPageState extends State<MembresPage> {
     });
   }
 
-  @override
-  void dispose() {
-    _nomCtrl.dispose();
-    _telCtrl.dispose();
-    _adresseCtrl.dispose();
-    _professionCtrl.dispose();
-    super.dispose();
-  }
 
   List<Membre> get _filtered {
     final store = TontineStore();
@@ -62,49 +47,6 @@ class _MembresPageState extends State<MembresPage> {
       if (_filterType == 'Abandonnés') matchStatut = m.aAbandonne;
       return matchSearch && matchStatut;
     }).toList();
-  }
-
-  Future<void> _saveMembre([Membre? membre]) async {
-    if (_nomCtrl.text.trim().isEmpty || _professionCtrl.text.trim().isEmpty) {
-      showAppSnack(context, 'Le nom et la profession sont obligatoires.', error: true);
-      return;
-    }
-    // Tontine obligatoire uniquement à la création
-    if (membre == null && _selectedTontine == null) {
-      showAppSnack(context, 'Choisissez la tontine du membre.', error: true);
-      return;
-    }
-
-    final data = {
-      'nom':        _nomCtrl.text.trim(),
-      'telephone':  _telCtrl.text.trim(),
-      'adresse':    _adresseCtrl.text.trim(),
-      'profession': _professionCtrl.text.trim(),
-      if (_selectedTontine != null) 'tontine_id': _selectedTontine!.id,
-    };
-
-    try {
-      if (membre == null) {
-        final res       = await ApiService().creerMembre(data);
-        final newMembre = Membre.fromJson(res);
-        TontineStore().ajouterMembre(newMembre);
-        if (mounted) {
-          Navigator.pop(context);
-          showAppSnack(context, 'Membre #${newMembre.numRegistre} inscrit · ${newMembre.tontineLabel}');
-        }
-      } else {
-        final res = await ApiService().modifierMembre(membre.id, data);
-        TontineStore().mettreAJourMembre(Membre.fromJson(res));
-        if (mounted) {
-          Navigator.pop(context);
-          showAppSnack(context, 'Membre mis à jour');
-        }
-      }
-    } on ApiException catch (e) {
-      if (mounted) showAppSnack(context, e.firstError ?? e.message, error: true);
-    } catch (_) {
-      if (mounted) showAppSnack(context, 'Impossible de joindre le serveur.', error: true);
-    }
   }
 
   Future<void> _abandonner(Membre membre) async {
@@ -193,59 +135,15 @@ class _MembresPageState extends State<MembresPage> {
     }
   }
 
-  void _showForm([Membre? membre]) {
-    _nomCtrl.text        = membre?.nom        ?? '';
-    _telCtrl.text        = membre?.telephone  ?? '';
-    _adresseCtrl.text    = membre?.adresse    ?? '';
-    _professionCtrl.text = membre?.profession ?? '';
-    _selectedTontine     = membre?.tontine;
-
-    if (TontineStore().tontines.isEmpty) {
-      TontineStore().chargerTontines();
-    }
-
-    final store   = TontineStore();
-    final nextNum = (store.membres.isEmpty
-            ? 0
-            : store.membres.map((m) => m.numRegistre).reduce((a, b) => a > b ? a : b)) +
-        1;
-
-    showFormSheet<void>(
-      context: context,
-      title: membre == null ? 'Nouveau membre' : 'Modifier le membre',
-      subtitle: membre == null
-          ? 'N° de registre #$nextNum · ${DateFormat('dd/MM/yyyy').format(DateTime.now())}'
-          : 'N° de registre #${membre.numRegistre}',
-      // StatefulBuilder : setSheet rafraîchit le sélecteur de tontine dans la feuille.
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx2, setSheet) {
-          Future<void> choisir() async {
-            final t = await showTontinePicker(ctx2);
-            if (t != null) setSheet(() => _selectedTontine = t);
-          }
-
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _field(_nomCtrl, 'Nom complet *', Icons.person_outline_rounded,
-                caps: TextCapitalization.words),
-            const SizedBox(height: 12),
-            _field(_professionCtrl, 'Profession *', Icons.work_outline_rounded),
-            const SizedBox(height: 12),
-            _field(_telCtrl, 'Téléphone (WhatsApp)', Icons.phone_outlined,
-                type: TextInputType.phone),
-            const SizedBox(height: 12),
-            _field(_adresseCtrl, 'Adresse / Quartier', Icons.place_outlined),
-            const SectionLabel('Tontine *'),
-            _TontineSelector(tontine: _selectedTontine, onTap: choisir),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: () => _saveMembre(membre),
-              icon: const Icon(Icons.check_rounded),
-              label: Text(membre == null ? 'Inscrire le membre' : 'Enregistrer les modifications'),
-            ),
-          ]);
-        },
-      ),
-    );
+  Future<void> _showForm([Membre? membre]) async {
+    final enregistre = await Navigator.push<Membre>(
+        context, MaterialPageRoute(builder: (_) => FormulaireMembrePage(membre: membre)));
+    if (enregistre == null || !mounted) return;
+    showAppSnack(
+        context,
+        membre == null
+            ? 'Membre #${enregistre.numRegistre} inscrit · ${enregistre.tontineLabel}'
+            : 'Membre mis à jour');
   }
 
   Future<void> _toggleActif(Membre membre) async {
@@ -447,17 +345,6 @@ class _MembresPageState extends State<MembresPage> {
           ),
         ),
     ];
-  }
-
-  Widget _field(TextEditingController ctrl, String label, IconData icon,
-      {TextInputType type = TextInputType.text,
-      TextCapitalization caps = TextCapitalization.sentences}) {
-    return TextField(
-      controller: ctrl,
-      keyboardType: type,
-      textCapitalization: caps,
-      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, size: 20)),
-    );
   }
 }
 
@@ -670,48 +557,6 @@ class _Notice extends StatelessWidget {
           ),
         ]),
       );
-}
-
-/// Champ de choix de la tontine dans le formulaire membre.
-class _TontineSelector extends StatelessWidget {
-  final TontineModel? tontine;
-  final VoidCallback onTap;
-  const _TontineSelector({required this.tontine, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tontine;
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      borderColor: t == null ? AppColors.border : AppColors.navy.withValues(alpha: 0.4),
-      child: Row(children: [
-        IconBadge(
-            icon: t == null ? Icons.savings_outlined : Icons.check_rounded,
-            color: t == null ? AppColors.textMuted : AppColors.navy,
-            size: 40),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t?.nom ?? 'Sélectionner la tontine',
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: t == null ? AppColors.textMuted : AppColors.text)),
-            const SizedBox(height: 2),
-            Text(
-                t == null
-                    ? 'Détermine le montant de la cotisation'
-                    : '${_fmt.format(t.montant)} F / semaine',
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-          ]),
-        ),
-        Text(t == null ? 'Choisir' : 'Changer',
-            style: const TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.navy)),
-      ]),
-    );
-  }
 }
 
 // ============================================================
