@@ -322,8 +322,10 @@ class ApiService {
         if (montant != null) 'montant': montant,
       })) as Map<String, dynamic>;
 
-  Future<void> annulerCotisation(int id, {String? motif}) async =>
-      req('PUT', '/cotisations/$id/annuler', body: motif != null ? {'motif': motif} : null);
+  /// Annule le dernier versement de la semaine ; renvoie le nouvel état (impaye, partiel ou paye).
+  Future<Map<String, dynamic>> annulerCotisation(int id, {String? motif}) async =>
+      (await req('PUT', '/cotisations/$id/annuler', body: motif != null ? {'motif': motif} : null))
+          as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> getCotisationsMembre(int membreId) async =>
       (await req('GET', '/membres/$membreId/cotisations')) as Map<String, dynamic>;
@@ -529,7 +531,7 @@ class TontineStore extends ChangeNotifier {
 
   bool estPartiel(int membreId, int semaine) => statutSemaine(membreId, semaine) == 'partiel';
 
-  /// Applique la réponse du serveur après un versement : statut de la semaine et totaux du membre.
+  /// Applique la réponse du serveur après un versement ou une annulation : statut et totaux du membre.
   void appliquerVersement(int membreId, int semaine, Map<String, dynamic> res) {
     final statut = res['statut'] as String? ?? 'paye';
     cotisationsParMembre.putIfAbsent(membreId, () => {})[semaine] = statut;
@@ -537,7 +539,12 @@ class TontineStore extends ChangeNotifier {
       versesPartiels.putIfAbsent(membreId, () => {})[semaine] = res['montant'] as int? ?? 0;
     } else {
       versesPartiels[membreId]?.remove(semaine);
+    }
+    if (statut == 'paye') {
       cotisationsSemaines.putIfAbsent(membreId, () => {}).add(semaine);
+    } else {
+      cotisationsSemaines[membreId]?.remove(semaine);
+      encaissements[membreId]?.remove(semaine);
     }
     final infos = res['membre'] as Map<String, dynamic>?;
     if (infos != null) {
