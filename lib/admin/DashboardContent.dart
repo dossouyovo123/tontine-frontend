@@ -110,46 +110,29 @@ class DashboardContent extends StatelessWidget {
           Expanded(
             child: _Tuile(
               icon: Icons.point_of_sale_rounded,
-              color: AppColors.navy,
+              color: AppColors.gold,
               valeur: caisseDuJour == null ? '…' : f(caisseDuJour!),
               libelle: 'caisse du jour',
+              sombre: true,
               onTap: () => _ouvrir(context, const CaissePage()),
             ),
           ),
         ]),
         if (evolution.isNotEmpty) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 14),
           _CarteEvolution(points: evolution, courante: sem),
         ],
-        const SizedBox(height: 22),
-        const _Titre('Bilan de l\'année'),
-        const SizedBox(height: 10),
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Column(children: [
-            _LigneBilan(icon: Icons.south_west_rounded, color: AppColors.success,
-                libelle: 'Cotisations', valeur: f(_int(t['cotisations']))),
-            _LigneBilan(icon: Icons.north_east_rounded, color: AppColors.navy,
-                libelle: 'Distributions', valeur: f(_int(t['distributions']))),
-            _LigneBilan(icon: Icons.task_alt_rounded, color: AppColors.success,
-                libelle: 'Sanctions payées', valeur: f(_int(t['sanctions_encaisse']))),
-            _LigneBilan(icon: Icons.receipt_long_rounded, color: AppColors.danger,
-                libelle: 'Dépenses', valeur: f(_int(data['depenses']?['total']))),
-            _LigneBilan(icon: Icons.trending_up_rounded, color: AppColors.gold,
-                libelle: 'Bénéfices', valeur: f(_int(data['benefices']?['total'])), derniere: true),
-          ]),
+        const SizedBox(height: 14),
+        _CarteBilan(
+          cotisations: _int(t['cotisations']),
+          sanctions: _int(t['sanctions_encaisse']),
+          distributions: _int(t['distributions']),
+          depenses: _int(data['depenses']?['total']),
+          benefices: _int(data['benefices']?['total']),
         ),
       ],
     );
   }
-}
-
-class _Titre extends StatelessWidget {
-  final String texte;
-  const _Titre(this.texte);
-  @override
-  Widget build(BuildContext context) => Text(texte,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text));
 }
 
 class _Entete extends StatelessWidget {
@@ -376,25 +359,43 @@ class _ActionRonde extends StatelessWidget {
       );
 }
 
-class _CarteBento extends StatelessWidget {
+const _ombre = [
+  BoxShadow(color: Color(0x0F12305A), blurRadius: 24, offset: Offset(0, 10)),
+];
+
+class _Carte extends StatelessWidget {
   final Widget child;
+  final EdgeInsets padding;
+  final double? height;
+  final bool sombre;
   final VoidCallback? onTap;
-  const _CarteBento({required this.child, this.onTap});
+  const _Carte({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.height,
+    this.sombre = false,
+    this.onTap,
+  });
+
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: onTap,
-          child: Container(
-            height: 128,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: child,
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          color: sombre ? null : Colors.white,
+          gradient: sombre
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.navy, AppColors.navyDark])
+              : null,
+          boxShadow: _ombre,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: onTap,
+            child: Container(height: height, padding: padding, child: child),
           ),
         ),
       );
@@ -404,30 +405,53 @@ class _Tuile extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String valeur, libelle;
+  final bool sombre;
   final VoidCallback? onTap;
-  const _Tuile({required this.icon, required this.color, required this.valeur, required this.libelle, this.onTap});
+  const _Tuile({
+    required this.icon,
+    required this.color,
+    required this.valeur,
+    required this.libelle,
+    this.sombre = false,
+    this.onTap,
+  });
 
   @override
-  Widget build(BuildContext context) => _CarteBento(
+  Widget build(BuildContext context) => _Carte(
+        height: 128,
+        sombre: sombre,
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            IconBadge(icon: icon, color: color, size: 34),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: sombre ? 0.18 : 0.12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
             const Spacer(),
-            const Icon(Icons.north_east_rounded, size: 16, color: AppColors.textMuted),
+            Icon(Icons.north_east_rounded,
+                size: 16, color: sombre ? Colors.white54 : AppColors.textMuted),
           ]),
           const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(valeur,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.text)),
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: sombre ? Colors.white : AppColors.text)),
           ),
           const SizedBox(height: 2),
           Text(libelle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              style: TextStyle(fontSize: 12, color: sombre ? Colors.white60 : AppColors.textMuted)),
         ]),
       );
 }
@@ -446,7 +470,8 @@ class _TuileMembres extends StatelessWidget {
               .take(3)
               .map((m) => m.nom)
               .toList();
-          return _CarteBento(
+          return _Carte(
+            height: 128,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(
                 height: 34,
@@ -487,33 +512,24 @@ class _CarteEvolution extends StatelessWidget {
   Widget build(BuildContext context) {
     final max = points.map((p) => p.montant).fold<int>(0, math.max);
     final total = points.fold<int>(0, (a, p) => a + p.montant);
-    final moyenne = points.isEmpty ? 0 : total ~/ points.length;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+    return _Carte(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _Titre('Collecte des semaines'),
-              SizedBox(height: 2),
-              Text('8 dernières semaines',
-                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-            ]),
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(DashboardContent.f(moyenne),
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
-            const Text('moyenne', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-          ]),
-        ]),
-        const SizedBox(height: 18),
+        const Text('Collecte · 8 semaines',
+            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 4),
+        Text(DashboardContent.f(total),
+            style: const TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.text, letterSpacing: -0.4)),
+        const SizedBox(height: 16),
         SizedBox(
-          height: 130,
+          height: 118,
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (final p in points)
               Expanded(
                 child: _Barre(
                   semaine: p.semaine,
+                  montant: p.montant,
                   ratio: max > 0 ? p.montant / max : 0,
                   active: p.semaine == courante,
                 ),
@@ -526,67 +542,206 @@ class _CarteEvolution extends StatelessWidget {
 }
 
 class _Barre extends StatelessWidget {
-  final int semaine;
+  final int semaine, montant;
   final double ratio;
   final bool active;
-  const _Barre({required this.semaine, required this.ratio, required this.active});
+  const _Barre({required this.semaine, required this.montant, required this.ratio, required this.active});
+
+  static String _court(int v) => v >= 1000000
+      ? '${(v / 1000000).toStringAsFixed(1)}M'
+      : v >= 1000
+          ? '${(v / 1000).round()}k'
+          : '$v';
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: FractionallySizedBox(
-                heightFactor: math.max(ratio, 0.04),
-                child: Container(
+  Widget build(BuildContext context) => Column(children: [
+        SizedBox(
+          height: 18,
+          child: active && montant > 0
+              ? Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: active ? AppColors.gold : AppColors.navy.withValues(alpha: 0.14),
+                    color: AppColors.navyDark,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                ),
-              ),
+                  child: Text(_court(montant),
+                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                )
+              : null,
+        ),
+        const SizedBox(height: 4),
+        Expanded(
+          child: Container(
+            width: 10,
+            alignment: Alignment.bottomCenter,
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(5),
             ),
+            child: ratio > 0
+                ? FractionallySizedBox(
+                    heightFactor: math.max(ratio, 0.08),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: active
+                              ? const [Color(0xFFB08A35), AppColors.gold]
+                              : [AppColors.navy.withValues(alpha: 0.55), AppColors.navyLight.withValues(alpha: 0.55)],
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
           ),
-          const SizedBox(height: 6),
-          Text('S$semaine',
-              style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                  color: active ? AppColors.text : AppColors.textMuted)),
-        ]),
-      );
+        ),
+        const SizedBox(height: 8),
+        Text('S$semaine',
+            style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? AppColors.text : AppColors.textMuted)),
+      ]);
 }
 
-class _LigneBilan extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String libelle, valeur;
-  final bool derniere;
-  const _LigneBilan({
-    required this.icon,
-    required this.color,
-    required this.libelle,
-    required this.valeur,
-    this.derniere = false,
+class _CarteBilan extends StatelessWidget {
+  final int cotisations, sanctions, distributions, depenses, benefices;
+  const _CarteBilan({
+    required this.cotisations,
+    required this.sanctions,
+    required this.distributions,
+    required this.depenses,
+    required this.benefices,
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          border: derniere ? null : const Border(bottom: BorderSide(color: AppColors.border)),
-        ),
-        child: Row(children: [
-          IconBadge(icon: icon, color: color, size: 32),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(libelle,
-                style: const TextStyle(fontSize: 14, color: AppColors.text, fontWeight: FontWeight.w500)),
-          ),
-          Text(valeur,
-              style: const TextStyle(fontSize: 14, color: AppColors.text, fontWeight: FontWeight.w700)),
+  Widget build(BuildContext context) {
+    final postes = [
+      (libelle: 'Cotisations', montant: cotisations, couleur: AppColors.success),
+      (libelle: 'Sanctions payées', montant: sanctions, couleur: AppColors.gold),
+      (libelle: 'Distributions', montant: distributions, couleur: AppColors.navy),
+      (libelle: 'Dépenses', montant: depenses, couleur: AppColors.danger),
+    ];
+    final somme = postes.fold<int>(0, (a, p) => a + p.montant);
+    return _Carte(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('Bilan de l\'année',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontWeight: FontWeight.w500)),
+          const Spacer(),
+          Text('${DateTime.now().year}',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
         ]),
-      );
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _Flux(libelle: 'Entrées', montant: cotisations + sanctions, entree: true)),
+          Container(width: 1, height: 40, color: AppColors.border),
+          const SizedBox(width: 16),
+          Expanded(child: _Flux(libelle: 'Sorties', montant: distributions + depenses, entree: false)),
+        ]),
+        const SizedBox(height: 16),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 8,
+            child: somme == 0
+                ? Container(color: AppColors.background)
+                : Row(children: [
+                    for (final p in postes)
+                      if (p.montant > 0)
+                        Expanded(
+                          flex: math.max(1, (p.montant * 1000 / somme).round()),
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 2),
+                            color: p.couleur,
+                          ),
+                        ),
+                  ]),
+          ),
+        ),
+        const SizedBox(height: 14),
+        for (var i = 0; i < postes.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(children: [
+              Expanded(child: _Legende(poste: postes[i])),
+              const SizedBox(width: 12),
+              Expanded(child: _Legende(poste: postes[i + 1])),
+            ]),
+          ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: AppColors.gold.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(children: [
+            const Icon(Icons.auto_awesome_rounded, color: AppColors.gold, size: 18),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text('Bénéfices calculés',
+                  style: TextStyle(fontSize: 13, color: AppColors.text, fontWeight: FontWeight.w600)),
+            ),
+            Text(DashboardContent.f(benefices),
+                style: const TextStyle(fontSize: 14, color: AppColors.text, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Flux extends StatelessWidget {
+  final String libelle;
+  final int montant;
+  final bool entree;
+  const _Flux({required this.libelle, required this.montant, required this.entree});
+
+  @override
+  Widget build(BuildContext context) {
+    final couleur = entree ? AppColors.success : AppColors.danger;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(entree ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 14, color: couleur),
+        const SizedBox(width: 4),
+        Text(libelle, style: TextStyle(fontSize: 12, color: couleur, fontWeight: FontWeight.w600)),
+      ]),
+      const SizedBox(height: 4),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(DashboardContent.f(montant),
+            style: const TextStyle(
+                fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.text, letterSpacing: -0.3)),
+      ),
+    ]);
+  }
+}
+
+class _Legende extends StatelessWidget {
+  final ({String libelle, int montant, Color couleur}) poste;
+  const _Legende({required this.poste});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(width: 8, height: 8,
+            decoration: BoxDecoration(color: poste.couleur, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(poste.libelle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+            Text(DashboardContent.f(poste.montant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: AppColors.text, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ]);
 }
