@@ -80,6 +80,7 @@ class ApiService {
 
   // Rôle de l'admin connecté, renvoyé par /login.
   String role = 'secondaire';
+  String nomAdmin = '';
   bool get estPrincipal => role == 'principal';
 
   Future<String?> getToken() async {
@@ -218,6 +219,7 @@ class ApiService {
         body: {'email': email, 'password': password}, auth: false);
     await saveToken(r['token']);
     role = (r['admin']?['role'] as String?) ?? 'secondaire';
+    nomAdmin = (r['admin']?['nom'] as String?) ?? '';
     return r as Map<String, dynamic>;
   }
 
@@ -240,6 +242,7 @@ class ApiService {
   Future<void> logout() async {
     try { await req('POST', '/logout'); } catch (_) {}
     role = 'secondaire';
+    nomAdmin = '';
     await clearToken();
   }
 
