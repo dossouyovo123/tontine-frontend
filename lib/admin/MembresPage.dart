@@ -1268,43 +1268,190 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
   }
 
   // ── BUILD PROFIL ──────────────────────────────────────────
+  // En-tête compact + onglets : une seule liste visible à la fois, pas de long défilement.
   @override
   Widget build(BuildContext context) {
-    final m      = widget.membre;
-    final statut = _statut(m);
+    final m = widget.membre;
     final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
     final totalSanctions = _sanctions.fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
 
-    return Scaffold(
-      appBar: AppTopBar(
-        title: 'Fiche membre',
-        subtitle: 'N° de registre #${m.numRegistre}',
-        actions: [
-          _isGeneratingPdf
-              ? const Padding(
-                  padding: EdgeInsets.all(9),
-                  child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
-              : AppBarAction(
-                  icon: Icons.picture_as_pdf_outlined,
-                  tooltip: 'Exporter PDF',
-                  onPressed: _showExportOptions),
-        ],
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppTopBar(
+          title: 'Fiche membre',
+          subtitle: 'N° de registre #${m.numRegistre}',
+          actions: [
+            AppBarAction(
+                icon: Icons.info_outline_rounded,
+                tooltip: 'Identité complète',
+                onPressed: _showIdentite),
+            _isGeneratingPdf
+                ? const Padding(
+                    padding: EdgeInsets.all(9),
+                    child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
+                : AppBarAction(
+                    icon: Icons.picture_as_pdf_outlined,
+                    tooltip: 'Exporter le relevé',
+                    onPressed: _showExportOptions),
+          ],
+        ),
+        body: NestedScrollView(
+          headerSliverBuilder: (context, _) => [
+            SliverToBoxAdapter(child: _enteteMembre(m)),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _TabsHeader(TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: AppColors.navy,
+                unselectedLabelColor: AppColors.textMuted,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+                indicatorColor: AppColors.gold,
+                indicatorWeight: 3,
+                dividerColor: AppColors.border,
+                tabs: [
+                  _tab('Payées', _cotisationsPayees.length),
+                  _tab('Impayées', _cotisationsImpayes.length),
+                  _tab('Distributions', _distributions.length),
+                  _tab('Sanctions', _sanctions.length),
+                ],
+              )),
+            ),
+          ],
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(children: [
+                  _ongletListe(
+                    exportType: 'cotisations',
+                    ledger: _Ledger(
+                      empty: 'Aucune cotisation payée',
+                      rows: [
+                        for (final c in _cotisationsPayees)
+                          _LedgerRow(
+                            week: '${c['num_semaine'] ?? ''}',
+                            title: 'Semaine ${c['num_semaine']}',
+                            subtitle: '${c['date_samedi'] ?? ''}',
+                            amount: '${_fmt.format(c['montant'] ?? _montantMembre)} CFA',
+                            pill: const StatusPill(label: 'Payé', color: AppColors.success),
+                          ),
+                      ],
+                      totalLabel: 'Total payé',
+                      total: '${_fmt.format(_totalCotisPaye)} CFA',
+                      totalColor: AppColors.success,
+                    ),
+                  ),
+                  _ongletListe(
+                    ledger: _Ledger(
+                      empty: 'Toutes les semaines sont encaissées',
+                      rows: [
+                        for (final c in _cotisationsImpayes)
+                          _LedgerRow(
+                            week: '${c['num_semaine'] ?? ''}',
+                            title: 'Semaine ${c['num_semaine']}',
+                            subtitle: '${c['date_samedi'] ?? ''}',
+                            amount: '${_fmt.format(_montantMembre)} CFA',
+                            muted: true,
+                            pill: const StatusPill(label: 'Non encaissée', color: AppColors.danger),
+                          ),
+                      ],
+                      totalLabel: 'Montant non perçu',
+                      total: '${_fmt.format(_cotisationsImpayes.length * _montantMembre)} CFA',
+                      totalColor: AppColors.danger,
+                    ),
+                  ),
+                  _ongletListe(
+                    exportType: 'distributions',
+                    ledger: _Ledger(
+                      empty: 'Aucune distribution',
+                      rows: [
+                        for (final d in _distributions)
+                          _LedgerRow(
+                            icon: Icons.south_west_rounded,
+                            title: '${d['note'] ?? 'Distribution'}',
+                            subtitle: 'Le ${d['date_distribution'] ?? ''}',
+                            amount: '${_fmt.format(d['montant'] ?? 0)} CFA',
+                          ),
+                      ],
+                      totalLabel: 'Total reçu',
+                      total: '${_fmt.format(totalDistrib)} CFA',
+                      totalColor: AppColors.navy,
+                    ),
+                  ),
+                  _ongletListe(
+                    exportType: 'sanctions',
+                    ledger: _Ledger(
+                      empty: 'Aucune sanction',
+                      rows: [
+                        for (final s in _sanctions)
+                          _LedgerRow(
+                            icon: Icons.gavel_rounded,
+                            title: (s['motif'] as String? ?? '').replaceAll('_', ' '),
+                            subtitle: '${s['date_sanction'] ?? ''}',
+                            amount: '${_fmt.format(s['montant'] ?? 0)} CFA',
+                            pill: s['statut'] == 'paye'
+                                ? const StatusPill(label: 'Payé', color: AppColors.success)
+                                : const StatusPill(label: 'En attente', color: AppColors.warning),
+                          ),
+                      ],
+                      totalLabel: 'Total sanctions',
+                      total: '${_fmt.format(totalSanctions)} CFA',
+                      totalColor: AppColors.danger,
+                    ),
+                  ),
+                ]),
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _isGeneratingPdf ? null : _showExportOptions,
-        icon: _isGeneratingPdf
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : const Icon(Icons.ios_share_rounded),
-        label: Text(_isGeneratingPdf ? 'Génération...' : 'Exporter le relevé',
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-      ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
+    );
+  }
+
+  Tab _tab(String label, int count) => Tab(
+        height: 44,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+            decoration: BoxDecoration(
+              color: AppColors.navy.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text('$count',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.navy)),
+          ),
+        ]),
+      );
+
+  Widget _enteteMembre(Membre m) {
+    final statut = _statut(m);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          InitialsAvatar(name: m.nom, size: 52, muted: m.aAbandonne || !m.isActive),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(m.nom,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.text)),
+              const SizedBox(height: 3),
+              Text(
+                  [
+                    if (m.telephone.isNotEmpty) m.telephone,
+                    '${_fmt.format(m.montantCotisation)} F/sem',
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            ]),
+          ),
+          StatusPill(label: statut.label, color: statut.color),
+        ]),
+        const SizedBox(height: 14),
         HeroCard(
           label: 'Total cotisé',
           value: '${_fmt.format(m.totalCotiseCfa)} CFA',
@@ -1331,140 +1478,70 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                 : 'A cotisé ${_fmt.format(m.totalCotiseCfa)} CFA. Peut récupérer son dû.',
           ),
         ],
-
-        const SectionLabel('Identité'),
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                InitialsAvatar(name: m.nom, size: 48, muted: m.aAbandonne || !m.isActive),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(m.nom,
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.text)),
-                    const SizedBox(height: 2),
-                    Text(m.profession,
-                        style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
-                  ]),
-                ),
-                StatusPill(label: statut.label, color: statut.color),
-              ]),
-            ),
-            const Divider(),
-            _InfoLine(label: 'N° de registre', value: '#${m.numRegistre}'),
-            _InfoLine(label: 'Téléphone', value: m.telephone),
-            _InfoLine(label: 'Adresse', value: m.adresse),
-            _InfoLine(label: 'Inscription', value: m.dateInscription),
-            if (m.tontine != null)
-              _InfoLine(
-                  label: 'Tontine',
-                  value: '${m.tontineLabel} · ${_fmt.format(m.montantCotisation)} F/sem'),
-            const SizedBox(height: 8),
-          ]),
-        ),
-
-        if (_isLoading)
-          const Padding(
-              padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
-        else ...[
-          _sectionLabel('Cotisations payées', _cotisationsPayees.length, 'cotisations'),
-          _Ledger(
-            empty: 'Aucune cotisation payée',
-            rows: [
-              for (final c in _cotisationsPayees)
-                _LedgerRow(
-                  week: '${c['num_semaine'] ?? ''}',
-                  title: 'Semaine ${c['num_semaine']}',
-                  subtitle: '${c['date_samedi'] ?? ''}',
-                  amount: '${_fmt.format(c['montant'] ?? _montantMembre)} CFA',
-                  pill: const StatusPill(label: 'Payé', color: AppColors.success),
-                ),
-            ],
-            totalLabel: 'Total payé',
-            total: '${_fmt.format(_totalCotisPaye)} CFA',
-            totalColor: AppColors.success,
-          ),
-
-          _sectionLabel('Semaines non encaissées', _cotisationsImpayes.length, null),
-          _Ledger(
-            empty: 'Toutes les semaines sont encaissées',
-            rows: [
-              for (final c in _cotisationsImpayes)
-                _LedgerRow(
-                  week: '${c['num_semaine'] ?? ''}',
-                  title: 'Semaine ${c['num_semaine']}',
-                  subtitle: '${c['date_samedi'] ?? ''}',
-                  amount: '0 CFA',
-                  muted: true,
-                  pill: const StatusPill(label: 'Non encaissée', color: AppColors.danger),
-                ),
-            ],
-            totalLabel: 'Montant non perçu',
-            total: '${_fmt.format(_cotisationsImpayes.length * _montantMembre)} CFA',
-            totalColor: AppColors.danger,
-          ),
-
-          _sectionLabel('Distributions', _distributions.length, 'distributions'),
-          _Ledger(
-            empty: 'Aucune distribution',
-            rows: [
-              for (final d in _distributions)
-                _LedgerRow(
-                  icon: Icons.south_west_rounded,
-                  title: '${d['note'] ?? 'Distribution'}',
-                  subtitle: 'Le ${d['date_distribution'] ?? ''}',
-                  amount: '${_fmt.format(d['montant'] ?? 0)} CFA',
-                ),
-            ],
-            totalLabel: 'Total reçu',
-            total: '${_fmt.format(totalDistrib)} CFA',
-            totalColor: AppColors.navy,
-          ),
-
-          _sectionLabel('Sanctions', _sanctions.length, 'sanctions'),
-          _Ledger(
-            empty: 'Aucune sanction',
-            rows: [
-              for (final s in _sanctions)
-                _LedgerRow(
-                  icon: Icons.gavel_rounded,
-                  title: (s['motif'] as String? ?? '').replaceAll('_', ' '),
-                  subtitle: '${s['date_sanction'] ?? ''}',
-                  amount: '${_fmt.format(s['montant'] ?? 0)} CFA',
-                  pill: s['statut'] == 'paye'
-                      ? const StatusPill(label: 'Payé', color: AppColors.success)
-                      : const StatusPill(label: 'En attente', color: AppColors.warning),
-                ),
-            ],
-            totalLabel: 'Total sanctions',
-            total: '${_fmt.format(totalSanctions)} CFA',
-            totalColor: AppColors.danger,
-          ),
-        ],
       ]),
     );
   }
 
-  Widget _sectionLabel(String title, int count, String? exportType) => SectionLabel(
-        '$title · $count',
-        trailing: exportType == null
-            ? null
-            : TextButton.icon(
+  Widget _ongletListe({required _Ledger ledger, String? exportType}) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          if (exportType != null && ledger.rows.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
                 onPressed: () => _choisirEnvoi(exportType),
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 28),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   visualDensity: VisualDensity.compact,
-                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                label: const Text('Exporter'),
+                icon: const Icon(Icons.ios_share_rounded, size: 16),
+                label: const Text('Exporter cette liste'),
               ),
+            ),
+          ledger,
+        ],
       );
+
+  void _showIdentite() {
+    final m = widget.membre;
+    showFormSheet<void>(
+      context: context,
+      title: m.nom,
+      subtitle: m.profession.isEmpty ? null : m.profession,
+      builder: (_) => AppCard(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(children: [
+          _InfoLine(label: 'N° de registre', value: '#${m.numRegistre}'),
+          _InfoLine(label: 'Téléphone', value: m.telephone),
+          _InfoLine(label: 'Adresse', value: m.adresse),
+          _InfoLine(label: 'Profession', value: m.profession),
+          _InfoLine(label: 'Inscription', value: m.dateInscription),
+          if (m.tontine != null)
+            _InfoLine(
+                label: 'Tontine',
+                value: '${m.tontineLabel} · ${_fmt.format(m.montantCotisation)} F/sem'),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Onglets épinglés sous l'en-tête de la fiche.
+class _TabsHeader extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
+  _TabsHeader(this.tabBar);
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
+      ColoredBox(color: AppColors.background, child: tabBar);
+
+  @override
+  bool shouldRebuild(_TabsHeader oldDelegate) => oldDelegate.tabBar != tabBar;
 }
 
 /// Ligne libellé / valeur de la carte identité.
