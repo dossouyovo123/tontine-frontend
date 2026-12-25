@@ -123,9 +123,11 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
     setState(() => _enCours.add(m.id));
     try {
-      await ApiService().annulerCotisation(id, motif: ApiService().estPrincipal ? motif : null);
-      _store.annulerLocal(m.id, sem);
-      _snack('Encaissement de ${m.nom} annulé');
+      final res = await ApiService().annulerCotisation(id, motif: ApiService().estPrincipal ? motif : null);
+      _store.appliquerVersement(m.id, sem, res);
+      _snack(res['statut'] == 'partiel'
+          ? 'Dernier versement annulé · ${m.nom} revient à ${_fmt.format(res['montant'] ?? 0)} F'
+          : 'Encaissement de ${m.nom} annulé');
     } on ApiException catch (e) {
       _snack(e.firstError ?? e.message, error: true);
     } catch (_) {
@@ -322,32 +324,42 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     };
   }
 
+  String _libelleFiltre(_Filtre f) => switch (f) {
+        _Filtre.aEncaisser => 'À encaisser',
+        _Filtre.payes => 'Payés',
+        _Filtre.tous => 'Tous',
+      };
+
+  // Recherche + icône de réglages : les filtres sont rangés dans une feuille.
   Widget _filtres() {
-    final tontines = [..._store.tontines]..sort((a, b) => a.montant.compareTo(b.montant));
+    final tontine = _store.tontines.where((t) => t.id == _tontineId).firstOrNull;
+    final actifs = _filtre != _Filtre.aEncaisser || tontine != null;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppSearchField(
-          hint: 'Nom ou téléphone',
-          onChanged: (v) => setState(() => _query = v),
-        ),
-        const SizedBox(height: 12),
-        _SegmentedFilter(
-          segments: [
-            for (final f in _Filtre.values)
-              _Segment(
-                label: switch (f) {
-                  _Filtre.aEncaisser => 'À encaisser',
-                  _Filtre.payes => 'Payés',
-                  _Filtre.tous => 'Tous',
-                },
-                count: _compte(f),
-                selected: _filtre == f,
-                onTap: () => setState(() => _filtre = f),
-              ),
-          ],
-        ),
+        Row(children: [
+          Expanded(
+            child: AppSearchField(
+              hint: 'Nom ou téléphone',
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          const SizedBox(width: 10),
+          _FiltreBouton(actif: actifs, onTap: _ouvrirFiltres),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          _FiltreResume(
+            label: '${_libelleFiltre(_filtre)} · ${_compte(_filtre)}',
+            onClear: _filtre == _Filtre.aEncaisser ? null : () => setState(() => _filtre = _Filtre.aEncaisser),
+          ),
+          if (tontine != null)
+            _FiltreResume(
+              label: 'Tontine ${_fmt.format(tontine.montant)} F',
+              onClear: () => setState(() => _tontineId = null),
+            ),
+        ]),
         const SizedBox(height: 8),
         const Row(children: [
           Icon(Icons.touch_app_outlined, size: 14, color: AppColors.textMuted),
@@ -355,27 +367,76 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
           Text('Touchez un membre pour encaisser un autre montant',
               style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ]),
-        if (tontines.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
+      ]),
+    );
+  }
+
+  Future<void> _ouvrirFiltres() async {
+    final tontines = [..._store.tontines]..sort((a, b) => a.montant.compareTo(b.montant));
+    var filtre = _filtre;
+    int? tontineId = _tontineId;
+
+    final ok = await showFormSheet<bool>(
+      context: context,
+      title: 'Filtres',
+      subtitle: 'Semaine $_sem',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx2, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SectionLabel('État'),
+          TileGroup(children: [
+            for (final f in _Filtre.values)
+              _OptionLigne(
+                label: _libelleFiltre(f),
+                trailing: '${_compte(f)}',
+                selected: filtre == f,
+                onTap: () => setSheet(() => filtre = f),
+              ),
+          ]),
+          if (tontines.isNotEmpty) ...[
+            const SectionLabel('Tontine'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
               _TontineChip(
-                label: 'Toutes tontines',
-                selected: _tontineId == null,
-                onTap: () => setState(() => _tontineId = null),
+                label: 'Toutes',
+                selected: tontineId == null,
+                onTap: () => setSheet(() => tontineId = null),
               ),
               for (final t in tontines)
                 _TontineChip(
                   label: '${_fmt.format(t.montant)} F',
-                  selected: _tontineId == t.id,
-                  onTap: () => setState(() => _tontineId = t.id),
+                  selected: tontineId == t.id,
+                  onTap: () => setSheet(() => tontineId = t.id),
                 ),
             ]),
-          ),
-        ],
-      ]),
+          ],
+          const SizedBox(height: 24),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => setSheet(() {
+                  filtre = _Filtre.aEncaisser;
+                  tontineId = null;
+                }),
+                child: const Text('Réinitialiser'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx2, true),
+                child: const Text('Appliquer'),
+              ),
+            ),
+          ]),
+        ]),
+      ),
     );
+    if (ok == true) {
+      setState(() {
+        _filtre = filtre;
+        _tontineId = tontineId;
+      });
+    }
   }
 
   Widget _ligne(Membre m) {
@@ -501,69 +562,6 @@ class _PaidChip extends StatelessWidget {
       );
 }
 
-class _Segment {
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-  const _Segment({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-  });
-}
-
-/// Contrôle segmenté sobre avec compteur par segment.
-class _SegmentedFilter extends StatelessWidget {
-  final List<_Segment> segments;
-  const _SegmentedFilter({required this.segments});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(children: [
-          for (final s in segments)
-            Expanded(
-              child: Material(
-                color: s.selected ? AppColors.navy : Colors.transparent,
-                borderRadius: BorderRadius.circular(9),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(9),
-                  onTap: s.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Flexible(
-                        child: Text(s.label,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: s.selected ? Colors.white : AppColors.text)),
-                      ),
-                      const SizedBox(width: 6),
-                      Text('${s.count}',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: s.selected
-                                  ? AppColors.gold
-                                  : AppColors.textMuted)),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-        ]),
-      );
-}
-
 class _TontineChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -663,4 +661,104 @@ class _MontantFormState extends State<_MontantForm> {
           label: const Text('Encaisser ce montant'),
         ),
       ]);
+}
+
+
+/// Bouton carré « réglages » à côté de la recherche ; point doré si un filtre est actif.
+class _FiltreBouton extends StatelessWidget {
+  final bool actif;
+  final VoidCallback onTap;
+  const _FiltreBouton({required this.actif, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
+        Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: const SizedBox(
+              width: 50,
+              height: 50,
+              child: Icon(Icons.tune_rounded, color: AppColors.navy, size: 22),
+            ),
+          ),
+        ),
+        if (actif)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: AppColors.gold,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.surface, width: 1.5),
+              ),
+            ),
+          ),
+      ]);
+}
+
+/// Rappel du filtre en cours, avec croix pour l'effacer.
+class _FiltreResume extends StatelessWidget {
+  final String label;
+  final VoidCallback? onClear;
+  const _FiltreResume({required this.label, this.onClear});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.fromLTRB(12, 6, onClear == null ? 12 : 6, 6),
+        decoration: BoxDecoration(
+          color: AppColors.navy.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.navy)),
+          if (onClear != null) ...[
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: onClear,
+              customBorder: const CircleBorder(),
+              child: const Icon(Icons.close_rounded, size: 16, color: AppColors.navy),
+            ),
+          ],
+        ]),
+      );
+}
+
+/// Ligne d'option à choix unique dans la feuille de filtres.
+class _OptionLigne extends StatelessWidget {
+  final String label;
+  final String trailing;
+  final bool selected;
+  final VoidCallback onTap;
+  const _OptionLigne({required this.label, required this.trailing, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(children: [
+            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                color: selected ? AppColors.navy : AppColors.textMuted, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: AppColors.text)),
+            ),
+            Text(trailing, style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+          ]),
+        ),
+      );
 }
