@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
+import '../Core/app_theme.dart';
+import '../Core/ui_kit.dart';
 import 'CotisationsPage.dart';
 
 /// Encaissement de la semaine en cours : un seul geste par membre.
@@ -14,12 +16,6 @@ class EncaissementPage extends StatefulWidget {
 enum _Filtre { aEncaisser, payes, tous }
 
 class _EncaissementPageState extends State<EncaissementPage> {
-  static const _navy  = Color(0xFF0B1F44);
-  static const _blue  = Color(0xFF12305A);
-  static const _gold  = Color(0xFFC9A24B);
-  static const _green = Color(0xFF1F7A4D);
-  static const _bg    = Color(0xFFF4F6FB);
-
   final _fmt = NumberFormat('#,###', 'fr_FR');
   final Set<int> _enCours = {};
   _Filtre _filtre = _Filtre.aEncaisser;
@@ -46,7 +42,7 @@ class _EncaissementPageState extends State<EncaissementPage> {
     return liste;
   }
 
-  // ── Actions ───────────────────────────────────────────────
+  // Actions
 
   Future<void> _encaisser(Membre m) async {
     final sem = _sem;
@@ -56,17 +52,17 @@ class _EncaissementPageState extends State<EncaissementPage> {
       final id = res['id'] as int?;
       if (id != null) _store.saveCotisationId(m.id, sem, id);
       _store.encaisserLocal(m.id, sem);
-      _snack('${m.nom} · ${_fmt.format(m.montantCotisation)} F encaissés', _green,
-          annuler: () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
+      _snackAnnulable('${m.nom} · ${_fmt.format(m.montantCotisation)} F encaissés',
+          () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
     } on ApiException catch (e) {
       if (e.statusCode == 409) {
         _store.encaisserLocal(m.id, sem);
-        _snack(e.message, Colors.orange.shade800);
+        _snack(e.message);
       } else {
-        _snack(e.firstError ?? e.message, Colors.red.shade700);
+        _snack(e.firstError ?? e.message, error: true);
       }
     } catch (_) {
-      _snack('Erreur réseau. Vérifiez votre connexion.', Colors.red.shade700);
+      _snack('Erreur réseau. Vérifiez votre connexion.', error: true);
     } finally {
       if (mounted) setState(() => _enCours.remove(m.id));
     }
@@ -75,16 +71,16 @@ class _EncaissementPageState extends State<EncaissementPage> {
   Future<void> _annuler(Membre m, int sem, {String? motif}) async {
     final id = _store.getCotisationId(m.id, sem);
     if (id == null) {
-      _snack("Rechargez la liste avant d'annuler.", Colors.red.shade700);
+      _snack("Rechargez la liste avant d'annuler.", error: true);
       return;
     }
     setState(() => _enCours.add(m.id));
     try {
       await ApiService().annulerCotisation(id, motif: ApiService().estPrincipal ? motif : null);
       _store.annulerLocal(m.id, sem);
-      _snack('Encaissement de ${m.nom} annulé', Colors.blueGrey.shade700);
+      _snack('Encaissement de ${m.nom} annulé');
     } on ApiException catch (e) {
-      _snack(e.firstError ?? e.message, Colors.red.shade700);
+      _snack(e.firstError ?? e.message, error: true);
     } finally {
       if (mounted) setState(() => _enCours.remove(m.id));
     }
@@ -96,23 +92,35 @@ class _EncaissementPageState extends State<EncaissementPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Annuler le paiement de ${m.nom} ?'),
-        content: principal
-            ? TextField(
-                controller: ctrl,
-                autofocus: true,
-                decoration: const InputDecoration(labelText: 'Motif (obligatoire)'),
-              )
-            : const Text('La semaine repassera en « à encaisser ».'),
+        icon: const IconBadge(icon: Icons.undo_rounded, color: AppColors.danger, size: 52),
+        title: const Text('Annuler le paiement'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(
+            '${m.nom} · semaine $_sem. La semaine repassera en « à encaisser ».',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
+          ),
+          if (principal) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Motif (obligatoire)',
+                helperText: 'Au moins 3 caractères.',
+              ),
+            ),
+          ],
+        ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('NON')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Retour')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.orange.shade800),
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger, minimumSize: const Size(0, 44)),
             onPressed: () {
               if (!principal || ctrl.text.trim().length >= 3) Navigator.pop(ctx, true);
             },
-            child: const Text('OUI, ANNULER'),
+            child: const Text('Annuler le paiement'),
           ),
         ],
       ),
@@ -122,52 +130,77 @@ class _EncaissementPageState extends State<EncaissementPage> {
     if (ok == true) await _annuler(m, _sem, motif: motif);
   }
 
-  void _snack(String msg, Color color, {VoidCallback? annuler}) {
+  void _snack(String msg, {bool error = false}) {
+    if (!mounted) return;
+    showAppSnack(context, msg, error: error);
+  }
+
+  void _snackAnnulable(String msg, VoidCallback annuler) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
-        backgroundColor: color,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        content: Row(children: [
+          const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
+          const SizedBox(width: 10),
+          Expanded(child: Text(msg)),
+        ]),
         duration: const Duration(seconds: 4),
-        action: annuler == null
-            ? null
-            : SnackBarAction(label: 'ANNULER', textColor: Colors.white, onPressed: annuler),
+        action: SnackBarAction(label: 'ANNULER', textColor: AppColors.gold, onPressed: annuler),
       ));
   }
 
-  // ── Interface ─────────────────────────────────────────────
+  // Interface
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: _store,
-        builder: (context, _) => GestureDetector(
-          onTap: () => FocusScope.of(context).unfocus(),
-          child: Scaffold(
-            backgroundColor: _bg,
-            body: RefreshIndicator(
-              onRefresh: _store.chargerMembres,
-              child: CustomScrollView(slivers: [
-                SliverToBoxAdapter(child: _entete()),
-                SliverToBoxAdapter(child: _filtres()),
-                if (_store.isLoading && _store.membres.isEmpty)
-                  const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
-                else if (_visibles.isEmpty)
-                  SliverFillRemaining(hasScrollBody: false, child: _vide())
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    sliver: SliverList.builder(
-                      itemCount: _visibles.length,
-                      itemBuilder: (_, i) => _ligne(_visibles[i]),
-                    ),
+        builder: (context, _) {
+          final visibles = _visibles;
+          return GestureDetector(
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: Scaffold(
+              appBar: AppTopBar(
+                title: 'Encaissement',
+                subtitle: 'Collecte du samedi',
+                showBack: false,
+                actions: [
+                  AppBarAction(
+                    icon: Icons.history_rounded,
+                    tooltip: 'Historique et retards',
+                    onPressed: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => const CotisationsPage())),
                   ),
-              ]),
+                ],
+              ),
+              body: RefreshIndicator(
+                onRefresh: _store.chargerMembres,
+                child: CustomScrollView(slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    sliver: SliverToBoxAdapter(child: _entete()),
+                  ),
+                  SliverToBoxAdapter(child: _filtres()),
+                  if (_store.isLoading && _store.membres.isEmpty)
+                    const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+                  else if (visibles.isEmpty)
+                    SliverFillRemaining(hasScrollBody: false, child: _vide())
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      sliver: SliverList.builder(
+                        itemCount: visibles.length,
+                        itemBuilder: (_, i) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _ligne(visibles[i]),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       );
 
   Widget _entete() {
@@ -175,116 +208,92 @@ class _EncaissementPageState extends State<EncaissementPage> {
     final payes  = actifs.where((m) => _store.aPayeSemaine(m.id, _sem)).toList();
     final total  = payes.fold<int>(0, (s, m) => s + m.montantCotisation);
     final ratio  = actifs.isEmpty ? 0.0 : payes.length / actifs.length;
-    final date   = DateFormat('d MMMM', 'fr_FR').format(_store.dateDuSamedi(_sem));
+    final date   = DateFormat('EEEE d MMMM', 'fr_FR').format(_store.dateDuSamedi(_sem));
+    final reste  = actifs.length - payes.length;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 12, 20),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-            colors: [_navy, _blue], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(0)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Encaissement',
-                  style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text('Semaine $_sem · samedi $date',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
-            ]),
-          ),
-          IconButton(
-            tooltip: 'Historique & retards',
-            icon: const Icon(Icons.history_rounded, color: Colors.white),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => const CotisationsPage())),
-          ),
-        ]),
-        const SizedBox(height: 18),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('${payes.length}',
-              style: const TextStyle(color: _gold, fontSize: 34, fontWeight: FontWeight.w800, height: 1)),
-          Text(' / ${actifs.length} membres ont payé',
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14)),
-          const Spacer(),
-          if (ApiService().estPrincipal)
-            Text('${_fmt.format(total)} F',
-                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-        ]),
-        const SizedBox(height: 10),
+    return HeroCard(
+      label: 'Semaine $_sem · $date',
+      value: '${payes.length} / ${actifs.length}',
+      caption: reste == 0 ? 'Tous les membres ont payé' : 'membres ont payé · $reste à encaisser',
+      icon: Icons.event_available_rounded,
+      footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
             value: ratio,
-            minHeight: 8,
+            minHeight: 6,
             backgroundColor: Colors.white.withValues(alpha: 0.15),
-            valueColor: const AlwaysStoppedAnimation(_gold),
+            valueColor: const AlwaysStoppedAnimation(AppColors.gold),
           ),
         ),
-        const SizedBox(height: 16),
-        TextField(
-          onChanged: (v) => setState(() => _query = v),
-          style: const TextStyle(color: Colors.white),
-          cursorColor: _gold,
-          decoration: InputDecoration(
-            hintText: 'Nom ou téléphone…',
-            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-            prefixIcon: Icon(Icons.search_rounded, color: Colors.white.withValues(alpha: 0.8)),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.12),
-            contentPadding: EdgeInsets.zero,
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-          ),
-        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Text('${(ratio * 100).round()} % de la semaine',
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
+          const Spacer(),
+          if (ApiService().estPrincipal)
+            Text('${_fmt.format(total)} F collectés',
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+        ]),
       ]),
     );
+  }
+
+  int _compte(_Filtre f) {
+    final payes = _actifs.where((m) => _store.aPayeSemaine(m.id, _sem)).length;
+    return switch (f) {
+      _Filtre.aEncaisser => _actifs.length - payes,
+      _Filtre.payes => payes,
+      _Filtre.tous => _actifs.length,
+    };
   }
 
   Widget _filtres() {
     final tontines = [..._store.tontines]..sort((a, b) => a.montant.compareTo(b.montant));
 
-    Widget chip(String label, bool actif, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoiceChip(
-            label: Text(label),
-            selected: actif,
-            onSelected: (_) => onTap(),
-            showCheckmark: false,
-            selectedColor: _navy,
-            backgroundColor: Colors.white,
-            labelStyle: TextStyle(
-                color: actif ? Colors.white : _navy, fontWeight: FontWeight.w600, fontSize: 12),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: BorderSide(color: actif ? _navy : Colors.grey.shade300)),
-          ),
-        );
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 0, 6),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            chip('À encaisser', _filtre == _Filtre.aEncaisser,
-                () => setState(() => _filtre = _Filtre.aEncaisser)),
-            chip('Payés', _filtre == _Filtre.payes, () => setState(() => _filtre = _Filtre.payes)),
-            chip('Tous', _filtre == _Filtre.tous, () => setState(() => _filtre = _Filtre.tous)),
-          ]),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AppSearchField(
+          hint: 'Nom ou téléphone',
+          onChanged: (v) => setState(() => _query = v),
         ),
-        const SizedBox(height: 4),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            chip('Toutes tontines', _tontineId == null, () => setState(() => _tontineId = null)),
-            for (final t in tontines)
-              chip('${_fmt.format(t.montant)} F', _tontineId == t.id,
-                  () => setState(() => _tontineId = t.id)),
-          ]),
+        const SizedBox(height: 12),
+        _SegmentedFilter(
+          segments: [
+            for (final f in _Filtre.values)
+              _Segment(
+                label: switch (f) {
+                  _Filtre.aEncaisser => 'À encaisser',
+                  _Filtre.payes => 'Payés',
+                  _Filtre.tous => 'Tous',
+                },
+                count: _compte(f),
+                selected: _filtre == f,
+                onTap: () => setState(() => _filtre = f),
+              ),
+          ],
         ),
+        if (tontines.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              _TontineChip(
+                label: 'Toutes tontines',
+                selected: _tontineId == null,
+                onTap: () => setState(() => _tontineId = null),
+              ),
+              for (final t in tontines)
+                _TontineChip(
+                  label: '${_fmt.format(t.montant)} F',
+                  selected: _tontineId == t.id,
+                  onTap: () => setState(() => _tontineId = t.id),
+                ),
+            ]),
+          ),
+        ],
       ]),
     );
   }
@@ -292,97 +301,174 @@ class _EncaissementPageState extends State<EncaissementPage> {
   Widget _ligne(Membre m) {
     final paye    = _store.aPayeSemaine(m.id, _sem);
     final enCours = _enCours.contains(m.id);
-    final initiales = m.nom.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty)
-        .take(2).map((p) => p[0]).join().toUpperCase();
+    final details = [
+      '${_fmt.format(m.montantCotisation)} F',
+      if (m.telephone.isNotEmpty) m.telephone,
+    ].join(' · ');
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: paye ? _green.withValues(alpha: 0.35) : Colors.transparent),
-        boxShadow: [
-          BoxShadow(color: _navy.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4)),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-        child: Row(children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: m.tontineColor.withValues(alpha: 0.12),
-            child: Text(initiales,
-                style: TextStyle(color: m.tontineColor, fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(m.nom,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: _navy)),
-              const SizedBox(height: 3),
-              Row(children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                      color: m.tontineColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Text('${_fmt.format(m.montantCotisation)} F',
-                      style: TextStyle(
-                          color: m.tontineColor, fontSize: 11, fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(m.telephone,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                ),
-              ]),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          if (enCours)
-            const SizedBox(
-                width: 96, child: Center(child: SizedBox(
-                    width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))))
-          else if (paye)
-            TextButton.icon(
-              onPressed: () => _confirmerAnnulation(m),
-              icon: const Icon(Icons.check_circle_rounded, color: _green),
-              label: const Text('Payé', style: TextStyle(color: _green, fontWeight: FontWeight.w700)),
-            )
-          else
-            FilledButton(
-              onPressed: () => _encaisser(m),
-              style: FilledButton.styleFrom(
-                backgroundColor: _green,
-                minimumSize: const Size(96, 44),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: const Text('Encaisser', style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-        ]),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(children: [
+        InitialsAvatar(name: m.nom, size: 42),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(m.nom,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
+            const SizedBox(height: 2),
+            Text(details,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 108,
+          height: 36,
+          child: enCours
+              ? const Center(
+                  child: SizedBox(
+                      width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+              : paye
+                  ? _PaidChip(onTap: () => _confirmerAnnulation(m))
+                  : FilledButton(
+                      onPressed: () => _encaisser(m),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(108, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      child: const Text('Encaisser'),
+                    ),
+        ),
+      ]),
     );
   }
 
-  Widget _vide() => Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(
-            _filtre == _Filtre.aEncaisser ? Icons.celebration_rounded : Icons.search_off_rounded,
-            size: 56,
-            color: Colors.grey.shade400,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _filtre == _Filtre.aEncaisser && _query.isEmpty
-                ? 'Tout le monde a payé cette semaine.'
-                : 'Aucun membre trouvé.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey.shade600),
-          ),
+  Widget _vide() {
+    final toutPaye = _filtre == _Filtre.aEncaisser && _query.isEmpty;
+    return EmptyState(
+      icon: toutPaye ? Icons.task_alt_rounded : Icons.search_off_rounded,
+      title: toutPaye ? 'Tout le monde a payé cette semaine.' : 'Aucun membre trouvé.',
+      message: toutPaye ? null : 'Modifiez la recherche ou les filtres.',
+    );
+  }
+}
+
+/// Pastille « Payé » cliquable : ouvre l'annulation.
+class _PaidChip extends StatelessWidget {
+  final VoidCallback onTap;
+  const _PaidChip({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.success.withValues(alpha: 0.08),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: AppColors.success.withValues(alpha: 0.25)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.check_circle_rounded, size: 16, color: AppColors.success),
+            SizedBox(width: 6),
+            Text('Payé',
+                style: TextStyle(
+                    color: AppColors.success, fontSize: 13, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+}
+
+class _Segment {
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Segment({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+}
+
+/// Contrôle segmenté sobre avec compteur par segment.
+class _SegmentedFilter extends StatelessWidget {
+  final List<_Segment> segments;
+  const _SegmentedFilter({required this.segments});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(children: [
+          for (final s in segments)
+            Expanded(
+              child: Material(
+                color: s.selected ? AppColors.navy : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: s.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Flexible(
+                        child: Text(s.label,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: s.selected ? Colors.white : AppColors.text)),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('${s.count}',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: s.selected
+                                  ? AppColors.gold
+                                  : AppColors.textMuted)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
         ]),
+      );
+}
+
+class _TontineChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _TontineChip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          onSelected: (_) => onTap(),
+          showCheckmark: false,
+          visualDensity: VisualDensity.compact,
+          labelStyle: TextStyle(
+              color: selected ? Colors.white : AppColors.text,
+              fontWeight: FontWeight.w600,
+              fontSize: 12),
+          side: BorderSide(color: selected ? AppColors.navy : AppColors.border),
+        ),
       );
 }

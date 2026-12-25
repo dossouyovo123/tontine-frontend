@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
+import '../Core/app_theme.dart';
+import '../Core/ui_kit.dart';
 
 /// Encaissements du jour par admin. Le secondaire ne reçoit que sa propre ligne.
 class CaissePage extends StatefulWidget {
@@ -49,48 +51,97 @@ class _CaissePageState extends State<CaissePage> {
     _charger();
   }
 
+  int _nb(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+
   @override
   Widget build(BuildContext context) {
     final admins = (_data?['admins'] as List?) ?? [];
+    final jour = DateFormat('EEEE d MMMM yyyy', 'fr_FR').format(_jour);
+
+    final List<Widget> contenu;
+    if (_isLoading) {
+      contenu = const [
+        Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator())),
+      ];
+    } else if (_error != null) {
+      contenu = [
+        EmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Chargement impossible',
+          message: _error,
+          actionLabel: 'Réessayer',
+          onAction: _charger,
+        ),
+      ];
+    } else if (admins.isEmpty) {
+      contenu = [
+        EmptyState(
+          icon: Icons.point_of_sale_rounded,
+          title: 'Aucun encaissement ce jour-là.',
+          message: 'Choisissez un autre jour avec le calendrier.',
+          actionLabel: 'Changer de jour',
+          onAction: _choisirJour,
+        ),
+      ];
+    } else {
+      final nbTotal = admins.fold<int>(0, (s, a) => s + _nb(a['nb_encaissements']));
+      contenu = [
+        HeroCard(
+          label: 'Total encaissé',
+          value: '${_fmt.format(_data!['total'])} F',
+          caption: '$nbTotal encaissement(s) · $jour',
+          icon: Icons.account_balance_wallet_outlined,
+        ),
+        const SectionLabel('Par administrateur'),
+        for (final a in admins) ...[
+          AppCard(
+            padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+            child: Row(children: [
+              InitialsAvatar(name: '${a['nom'] ?? ''}', size: 42),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${a['nom'] ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
+                  const SizedBox(height: 2),
+                  Text('${a['nb_encaissements']} encaissement(s)',
+                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Text('${_fmt.format(a['total'])} F',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ];
+    }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Caisse du jour'),
+      appBar: AppTopBar(
+        title: 'Caisse du jour',
+        subtitle: jour[0].toUpperCase() + jour.substring(1),
         actions: [
-          IconButton(icon: const Icon(Icons.calendar_month_rounded), onPressed: _choisirJour),
+          AppBarAction(
+            icon: Icons.calendar_month_rounded,
+            tooltip: 'Choisir un jour',
+            onPressed: _choisirJour,
+          ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: _charger,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          Text(DateFormat('EEEE d MMMM yyyy', 'fr_FR').format(_jour),
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
-          if (_isLoading)
-            const Center(child: CircularProgressIndicator())
-          else if (_error != null)
-            Text(_error!, style: const TextStyle(color: Colors.red))
-          else if (admins.isEmpty)
-            const Text('Aucun encaissement ce jour-là.')
-          else ...[
-            for (final a in admins)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.person_rounded),
-                  title: Text(a['nom'] as String),
-                  subtitle: Text('${a['nb_encaissements']} encaissement(s)'),
-                  trailing: Text('${_fmt.format(a['total'])} F',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ),
-            const Divider(height: 32),
-            ListTile(
-              title: const Text('Total', style: TextStyle(fontWeight: FontWeight.bold)),
-              trailing: Text('${_fmt.format(_data!['total'])} F',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            ),
-          ],
-        ]),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: contenu,
+        ),
       ),
     );
   }
