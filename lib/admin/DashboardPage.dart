@@ -16,10 +16,9 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage>
     with SingleTickerProviderStateMixin {
-
   Map<String, dynamic>? _data;
   int? _caisseDuJour;
-  bool    _isLoading = true;
+  bool _isLoading = true;
   String? _error;
 
   // GUARD 1 : un seul chargement par montage du widget
@@ -29,30 +28,32 @@ class _DashboardPageState extends State<DashboardPage>
   bool _isNavigatingToLogin = false;
 
   late AnimationController _animCtrl;
-  late Animation<double>   _fadeAnim;
+  late Animation<double> _fadeAnim;
 
   // ── Dates locales ─────────────────────────────────────────
   DateTime get _premierSamediJanvier {
-    final a    = DateTime.now().year;
+    final a = DateTime.now().year;
     final jan1 = DateTime(a, 1, 1);
-    final j    = (DateTime.saturday - jan1.weekday + 7) % 7;
+    final j = (DateTime.saturday - jan1.weekday + 7) % 7;
     return jan1.add(Duration(days: j));
   }
 
   int get _semaineCourante {
     final debut = _premierSamediJanvier;
-    final now   = DateTime.now();
+    final now = DateTime.now();
     if (now.isBefore(debut)) return 1;
     return ((now.difference(debut).inDays) ~/ 7 + 1).clamp(1, 52);
   }
 
   DateTime get _prochainSamedi {
     final now = DateTime.now();
-    final d   = (DateTime.saturday - now.weekday + 7) % 7;
-    return d == 0 ? now.add(const Duration(days: 7)) : now.add(Duration(days: d));
+    final d = (DateTime.saturday - now.weekday + 7) % 7;
+    return d == 0
+        ? now.add(const Duration(days: 7))
+        : now.add(Duration(days: d));
   }
 
-  bool   get _estSamediAujourdhui => DateTime.now().weekday == DateTime.saturday;
+  bool get _estSamediAujourdhui => DateTime.now().weekday == DateTime.saturday;
 
   int safeInt(dynamic v) {
     if (v == null) return 0;
@@ -65,7 +66,9 @@ class _DashboardPageState extends State<DashboardPage>
   void initState() {
     super.initState();
     _animCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 600));
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
     _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
 
     // postFrameCallback : attend la fin du premier rendu avant de charger.
@@ -95,7 +98,10 @@ class _DashboardPageState extends State<DashboardPage>
       return;
     }
 
-    setState(() { _isLoading = true; _error = null; });
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
 
     try {
       final res = await ApiService().getDashboard();
@@ -103,11 +109,10 @@ class _DashboardPageState extends State<DashboardPage>
       _chargerCaisse();
 
       setState(() {
-        _data      = res;
+        _data = res;
         _hasLoaded = true;
       });
       _animCtrl.forward(from: 0);
-
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -116,12 +121,16 @@ class _DashboardPageState extends State<DashboardPage>
         _redirectLogin();
         return;
       }
-      setState(() { _error = e.message; _hasLoaded = true; });
-
+      setState(() {
+        _error = e.message;
+        _hasLoaded = true;
+      });
     } catch (_) {
       if (!mounted) return;
-      setState(() { _error = 'Erreur réseau'; _hasLoaded = true; });
-
+      setState(() {
+        _error = 'Erreur réseau';
+        _hasLoaded = true;
+      });
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -130,7 +139,9 @@ class _DashboardPageState extends State<DashboardPage>
   // La caisse du jour est secondaire : son échec ne bloque pas l'accueil.
   Future<void> _chargerCaisse() async {
     try {
-      final c = await ApiService().getCaisse(DateFormat('yyyy-MM-dd').format(DateTime.now()));
+      final c = await ApiService().getCaisse(
+        DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      );
       if (mounted) setState(() => _caisseDuJour = safeInt(c['total']));
     } catch (_) {}
   }
@@ -158,25 +169,36 @@ class _DashboardPageState extends State<DashboardPage>
           edgeOffset: MediaQuery.paddingOf(context).top,
           color: AppColors.navy,
           onRefresh: _rafraichir,
-          child: _isLoading && _data == null
-              ? const Center(child: CircularProgressIndicator(color: AppColors.navy))
-              : _error != null && _data == null
+          child:
+              _isLoading && _data == null
+                  ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.navy),
+                  )
+                  : _error != null && _data == null
                   ? _buildError()
                   : FadeTransition(
-                      opacity: _fadeAnim,
-                      child: DashboardContent(
-                        data: _data ?? const {},
-                        nomAdmin: ApiService().nomAdmin,
-                        caisseDuJour: _caisseDuJour,
-                        semaine: _semaineCourante,
-                        joursAvantSamedi: _estSamediAujourdhui
-                            ? 0
-                            : _prochainSamedi.difference(DateTime.now()).inDays + 1,
-                        actualisation: _isLoading,
-                        onActualiser: _rafraichir,
-                        onOnglet: widget.onOuvrirOnglet,
-                      ),
+                    opacity: _fadeAnim,
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: ApiService().nomAdminListenable,
+                      builder:
+                          (context, nom, _) => DashboardContent(
+                            data: _data ?? const {},
+                            nomAdmin: nom,
+                            caisseDuJour: _caisseDuJour,
+                            semaine: _semaineCourante,
+                            joursAvantSamedi:
+                                _estSamediAujourdhui
+                                    ? 0
+                                    : _prochainSamedi
+                                            .difference(DateTime.now())
+                                            .inDays +
+                                        1,
+                            actualisation: _isLoading,
+                            onActualiser: _rafraichir,
+                            onOnglet: widget.onOuvrirOnglet,
+                          ),
                     ),
+                  ),
         ),
       ),
     );
@@ -184,7 +206,8 @@ class _DashboardPageState extends State<DashboardPage>
 
   // ── ERREUR ────────────────────────────────────────────────
   Widget _buildError() => LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
+    builder:
+        (context, constraints) => SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
@@ -197,5 +220,5 @@ class _DashboardPageState extends State<DashboardPage>
             ),
           ),
         ),
-      );
+  );
 }

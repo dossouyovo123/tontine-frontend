@@ -753,6 +753,7 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
     setState(() => _isLoading = true);
     try {
       await ApiService().req('PUT', '/me', body: data);
+      if (data['nom'] != null) ApiService().nomAdmin = data['nom'];
       _passCtrl.clear(); _passConfCtrl.clear();
       if (mounted) showAppSnack(context, 'Profil mis à jour.');
     } on ApiException catch (e) {

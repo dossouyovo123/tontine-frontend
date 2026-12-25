@@ -5,7 +5,7 @@ import 'package:tontine/Core/app_theme.dart';
 import 'package:tontine/admin/DashboardContent.dart';
 
 void main() {
-  testWidgets('l\'accueil s\'affiche avec le graphique et les tuiles', (tester) async {
+  testWidgets('l\'accueil s\'affiche sans graphique, avec les tuiles', (tester) async {
     await initializeDateFormatting('fr_FR', null);
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
@@ -40,7 +40,7 @@ void main() {
     await tester.pump();
     expect(find.text('Bonjour, Jose'), findsOneWidget);
     expect(find.text('75 %'), findsOneWidget);
-    expect(find.text('S51'), findsOneWidget);
+    expect(find.text('Collecte · 8 semaines'), findsNothing);
     await tester.tap(find.text('Encaisser'));
     expect(ouverts, [2]);
   });

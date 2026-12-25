@@ -56,13 +56,6 @@ class DashboardContent extends StatelessWidget {
         data['semaine_courante'] != null
             ? _int(data['semaine_courante'])
             : semaine;
-    final evolution =
-        ((data['evolution'] as List?) ?? const [])
-            .map(
-              (e) => (semaine: _int(e['semaine']), montant: _int(e['montant'])),
-            )
-            .toList();
-
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 110),
@@ -180,10 +173,6 @@ class DashboardContent extends StatelessWidget {
                   ),
                 ],
               ),
-              if (evolution.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                _CarteEvolution(points: evolution, courante: sem),
-              ],
               const SizedBox(height: 14),
               _CarteBilan(
                 cotisations: _int(t['cotisations']),
@@ -745,153 +734,6 @@ class _TuileMembres extends StatelessWidget {
         ),
       );
     },
-  );
-}
-
-class _CarteEvolution extends StatelessWidget {
-  final List<({int semaine, int montant})> points;
-  final int courante;
-  const _CarteEvolution({required this.points, required this.courante});
-
-  @override
-  Widget build(BuildContext context) {
-    final max = points.map((p) => p.montant).fold<int>(0, math.max);
-    final total = points.fold<int>(0, (a, p) => a + p.montant);
-    return _Carte(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Collecte · 8 semaines',
-            style: TextStyle(
-              fontSize: 12.5,
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            DashboardContent.f(total),
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: AppColors.text,
-              letterSpacing: -0.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 118,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final p in points)
-                  Expanded(
-                    child: _Barre(
-                      semaine: p.semaine,
-                      montant: p.montant,
-                      ratio: max > 0 ? p.montant / max : 0,
-                      active: p.semaine == courante,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Barre extends StatelessWidget {
-  final int semaine, montant;
-  final double ratio;
-  final bool active;
-  const _Barre({
-    required this.semaine,
-    required this.montant,
-    required this.ratio,
-    required this.active,
-  });
-
-  static String _court(int v) =>
-      v >= 1000000
-          ? '${(v / 1000000).toStringAsFixed(1)}M'
-          : v >= 1000
-          ? '${(v / 1000).round()}k'
-          : '$v';
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      SizedBox(
-        height: 18,
-        child:
-            active && montant > 0
-                ? Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.navyDark,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    _court(montant),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                )
-                : null,
-      ),
-      const SizedBox(height: 4),
-      Expanded(
-        child: Container(
-          width: 10,
-          alignment: Alignment.bottomCenter,
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(5),
-          ),
-          child:
-              ratio > 0
-                  ? FractionallySizedBox(
-                    heightFactor: math.max(ratio, 0.08),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(5),
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors:
-                              active
-                                  ? const [Color(0xFFB08A35), AppColors.gold]
-                                  : [
-                                    AppColors.navy.withValues(alpha: 0.55),
-                                    AppColors.navyLight.withValues(alpha: 0.55),
-                                  ],
-                        ),
-                      ),
-                    ),
-                  )
-                  : null,
-        ),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        'S$semaine',
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-          color: active ? AppColors.text : AppColors.textMuted,
-        ),
-      ),
-    ],
   );
 }
 

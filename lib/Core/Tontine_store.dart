@@ -80,7 +80,10 @@ class ApiService {
 
   // Rôle de l'admin connecté, renvoyé par /login.
   String role = 'secondaire';
-  String nomAdmin = '';
+  // L'accueil écoute ce nom : il change aussi quand l'admin modifie son profil.
+  final ValueNotifier<String> nomAdminListenable = ValueNotifier('');
+  String get nomAdmin => nomAdminListenable.value;
+  set nomAdmin(String v) => nomAdminListenable.value = v;
   bool get estPrincipal => role == 'principal';
 
   Future<String?> getToken() async {
