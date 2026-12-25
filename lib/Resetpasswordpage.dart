@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import '../Core/Tontine_store.dart';
+import 'Core/app_theme.dart';
+import 'Core/ui_kit.dart';
 
-// ============================================================
-// ÉTAPE 3 — Saisir le nouveau mot de passe
-// ============================================================
-
+/// Étape 3 : saisir le nouveau mot de passe.
 class ResetPasswordPage extends StatefulWidget {
   final String email;
   final String resetToken;
@@ -20,13 +19,11 @@ class ResetPasswordPage extends StatefulWidget {
 }
 
 class _ResetPasswordPageState extends State<ResetPasswordPage> {
-  final _passwordCtrl    = TextEditingController();
-  final _confirmCtrl     = TextEditingController();
-  bool  _isObscure1      = true;
-  bool  _isObscure2      = true;
-  bool  _isLoading       = false;
-
-  static const Color _primary = Color(0xFF12305A);
+  final _passwordCtrl = TextEditingController();
+  final _confirmCtrl  = TextEditingController();
+  bool  _isObscure1   = true;
+  bool  _isObscure2   = true;
+  bool  _isLoading    = false;
 
   @override
   void dispose() {
@@ -44,9 +41,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   Future<void> _resetPassword() async {
     if (!_isValid) {
       if (_passwordCtrl.text.length < 6) {
-        _showSnack('Le mot de passe doit faire au moins 6 caractères', Colors.orange);
+        _showError('Le mot de passe doit faire au moins 6 caractères');
       } else {
-        _showSnack('Les mots de passe ne correspondent pas', Colors.red);
+        _showError('Les mots de passe ne correspondent pas');
       }
       return;
     }
@@ -62,13 +59,11 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       );
 
       if (!mounted) return;
-
-      // Succès → retour login avec message
       _showSuccessDialog();
     } on ApiException catch (e) {
-      _showSnack(e.message, Colors.red);
+      _showError(e.message);
     } catch (_) {
-      _showSnack('Erreur réseau', Colors.red);
+      _showError('Erreur réseau');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -79,196 +74,131 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       context: context,
       barrierDismissible: false,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.green.shade50, shape: BoxShape.circle),
-            child: Icon(Icons.check_circle_rounded, color: Colors.green.shade600, size: 56),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Mot de passe réinitialisé !',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 10),
+        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        content: const Column(mainAxisSize: MainAxisSize.min, children: [
+          IconBadge(icon: Icons.check_rounded, color: AppColors.success, size: 60),
+          SizedBox(height: 20),
           Text(
-            'Votre mot de passe a été mis à jour avec succès.\nConnectez-vous avec vos nouveaux identifiants.',
+            'Mot de passe réinitialisé',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: AppColors.text),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13, height: 1.5),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Votre mot de passe a été mis à jour. '
+            'Connectez-vous avec vos nouveaux identifiants.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13.5, height: 1.5),
           ),
         ]),
-        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _primary,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () {
-              // Vide toute la pile et retourne au login
-              Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
-            },
-            child: const Text(
-              'SE CONNECTER',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            // Vide toute la pile et retourne au login.
+            onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false),
+            child: const Text('Se connecter'),
           ),
         ],
       ),
     );
   }
 
-  void _showSnack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-      backgroundColor: color,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
-  }
+  void _showError(String msg) => showAppSnack(context, msg, error: true);
+
+  Widget _toggle(bool obscure, VoidCallback onTap) => IconButton(
+        tooltip: obscure ? 'Afficher' : 'Masquer',
+        icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+            size: 20, color: AppColors.textMuted),
+        onPressed: onTap,
+      );
 
   @override
   Widget build(BuildContext context) {
+    final confirmSaisie = _confirmCtrl.text.isNotEmpty;
+    final identiques = _confirmCtrl.text == _passwordCtrl.text;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded, color: _primary),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      appBar: const AppTopBar(title: 'Nouveau mot de passe', subtitle: 'Étape 3 sur 3'),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 20),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
+          children: [
+            const IconBadge(icon: Icons.lock_reset_rounded, size: 56),
+            const SizedBox(height: 20),
+            const Text('Définissez votre mot de passe',
+                style: TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: AppColors.text)),
+            const SizedBox(height: 8),
+            const Text('Choisissez un mot de passe sécurisé d\'au moins 6 caractères.',
+                style: TextStyle(fontSize: 14, color: AppColors.textMuted, height: 1.5)),
+            const SizedBox(height: 28),
 
-              // Icône
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(color: _primary.withOpacity(0.08), shape: BoxShape.circle),
-                child: const Icon(Icons.lock_reset_rounded, size: 64, color: _primary),
+            TextField(
+              controller: _passwordCtrl,
+              obscureText: _isObscure1,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Nouveau mot de passe',
+                prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textMuted),
+                suffixIcon: _toggle(_isObscure1, () => setState(() => _isObscure1 = !_isObscure1)),
               ),
-              const SizedBox(height: 28),
+            ),
 
-              const Text(
-                'Nouveau mot de passe',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _primary),
-              ),
+            if (_passwordCtrl.text.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text(
-                'Choisissez un mot de passe sécurisé\nd\'au moins 6 caractères.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 14, height: 1.6),
-              ),
-
-              const SizedBox(height: 40),
-
-              // Nouveau mot de passe
-              TextField(
-                controller: _passwordCtrl,
-                obscureText: _isObscure1,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Nouveau mot de passe',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: _primary),
-                  suffixIcon: IconButton(
-                    icon: Icon(_isObscure1 ? Icons.visibility : Icons.visibility_off, color: Colors.grey),
-                    onPressed: () => setState(() => _isObscure1 = !_isObscure1),
-                  ),
-                  filled: true, fillColor: Colors.grey.shade50,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide(color: Colors.grey.shade200),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: const BorderSide(color: _primary, width: 2),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Indicateur de force
-              if (_passwordCtrl.text.isNotEmpty) _buildStrengthIndicator(),
-
-              const SizedBox(height: 16),
-
-              // Confirmation
-              TextField(
-                controller: _confirmCtrl,
-                obscureText: _isObscure2,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Confirmer le mot de passe',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: _primary),
-                  suffixIcon: IconButton(
-                    icon: Icon(_isObscure2 ? Icons.visibility : Icons.visibility_off, color: Colors.grey),
-                    onPressed: () => setState(() => _isObscure2 = !_isObscure2),
-                  ),
-                  // Indicateur de correspondance
-                  suffixIconConstraints: const BoxConstraints(minWidth: 80),
-                  filled: true, fillColor: Colors.grey.shade50,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide(
-                      color: _confirmCtrl.text.isNotEmpty
-                          ? (_confirmCtrl.text == _passwordCtrl.text ? Colors.green : Colors.red)
-                          : Colors.grey.shade200,
-                      width: _confirmCtrl.text.isNotEmpty ? 1.5 : 1,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: const BorderSide(color: _primary, width: 2),
-                  ),
-                ),
-              ),
-              if (_confirmCtrl.text.isNotEmpty && _confirmCtrl.text != _passwordCtrl.text)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, left: 4),
-                  child: Row(children: [
-                    const Icon(Icons.close, color: Colors.red, size: 14),
-                    const SizedBox(width: 4),
-                    Text('Les mots de passe ne correspondent pas',
-                        style: TextStyle(color: Colors.red.shade600, fontSize: 11)),
-                  ]),
-                ),
-
-              const SizedBox(height: 40),
-
-              // Bouton
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isValid ? _primary : Colors.grey.shade300,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                  ),
-                  onPressed: (_isLoading || !_isValid) ? null : _resetPassword,
-                  child: _isLoading
-                      ? const SizedBox(width: 24, height: 24,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
-                      : const Text(
-                    'RÉINITIALISER LE MOT DE PASSE',
-                    style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+              _buildStrengthIndicator(),
             ],
-          ),
+            const SizedBox(height: 16),
+
+            TextField(
+              controller: _confirmCtrl,
+              obscureText: _isObscure2,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Confirmer le mot de passe',
+                prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textMuted),
+                suffixIcon: _toggle(_isObscure2, () => setState(() => _isObscure2 = !_isObscure2)),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(
+                    color: confirmSaisie
+                        ? (identiques ? AppColors.success : AppColors.danger)
+                        : AppColors.border,
+                  ),
+                ),
+              ),
+            ),
+            if (confirmSaisie)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 4),
+                child: Row(children: [
+                  Icon(identiques ? Icons.check_rounded : Icons.close_rounded,
+                      size: 14, color: identiques ? AppColors.success : AppColors.danger),
+                  const SizedBox(width: 6),
+                  Text(
+                      identiques
+                          ? 'Les mots de passe correspondent'
+                          : 'Les mots de passe ne correspondent pas',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: identiques ? AppColors.success : AppColors.danger)),
+                ]),
+              ),
+            const SizedBox(height: 28),
+
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: (_isLoading || !_isValid) ? null : _resetPassword,
+              child: _isLoading
+                  ? const SizedBox(width: 22, height: 22,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2))
+                  : const Text('Réinitialiser le mot de passe', style: TextStyle(fontSize: 16)),
+            ),
+          ],
         ),
       ),
     );
@@ -283,24 +213,29 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     if (p.contains(RegExp(r'[0-9]')))             score++;
     if (p.contains(RegExp(r'[!@#\$%^&*(),.?]'))) score++;
 
-    final colors = [Colors.red, Colors.orange, Colors.yellow.shade700, Colors.lightGreen, Colors.green];
-    final labels = ['Très faible', 'Faible', 'Moyen', 'Bon', 'Excellent'];
+    const colors = [
+      AppColors.danger, AppColors.danger, AppColors.warning, AppColors.success, AppColors.success,
+    ];
+    const labels = ['Très faible', 'Faible', 'Moyen', 'Bon', 'Excellent'];
     final idx    = (score - 1).clamp(0, 4);
+    final color  = colors[idx];
 
     return Row(children: [
-      Expanded(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: score / 5,
-            backgroundColor: Colors.grey.shade200,
-            valueColor: AlwaysStoppedAnimation<Color>(colors[idx]),
-            minHeight: 4,
+      for (var i = 0; i < 5; i++) ...[
+        if (i > 0) const SizedBox(width: 4),
+        Expanded(
+          child: Container(
+            height: 4,
+            decoration: BoxDecoration(
+              color: i < score ? color : AppColors.border,
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
         ),
-      ),
-      const SizedBox(width: 10),
-      Text(labels[idx], style: TextStyle(color: colors[idx], fontSize: 11, fontWeight: FontWeight.bold)),
+      ],
+      const SizedBox(width: 12),
+      Text(labels[idx],
+          style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
     ]);
   }
 }

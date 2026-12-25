@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../Core/Tontine_store.dart';
+import 'Core/app_theme.dart';
+import 'Core/ui_kit.dart';
 import 'ForgotPasswordPage.dart';
 
 class LoginPage extends StatefulWidget {
@@ -16,8 +19,6 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordCtrl = TextEditingController();
   final _formKey      = GlobalKey<FormState>();
 
-  static const Color _primary = Color(0xFF12305A);
-
   @override
   void dispose() {
     _emailCtrl.dispose();
@@ -30,7 +31,6 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
 
     try {
-      // ✅ Login API + sauvegarde token
       final res = await ApiService().login(
         _emailCtrl.text.trim(),
         _passwordCtrl.text,
@@ -38,14 +38,10 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      // ✅ NE PAS appeler chargerMembres() ici.
-      // MainNavigation.initState() s'en charge via postFrameCallback.
-      // Appeler les deux créait une race condition qui corrompait
-      // le token en mémoire et provoquait des 401 sur la nouvelle session.
-
+      // Ne pas charger les membres ici : MainNavigation le fait après la première frame,
+      // et le faire aux deux endroits provoquait une course qui renvoyait des 401.
       final provisoire = res['admin']?['must_change_password'] == true;
       Navigator.pushReplacementNamed(context, provisoire ? '/changer-mot-de-passe' : '/main');
-
     } on ApiException catch (e) {
       _showError(e.firstError ?? e.message);
     } catch (_) {
@@ -55,159 +51,171 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
-      backgroundColor: Colors.red.shade700,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    ));
-  }
+  void _showError(String msg) => showAppSnack(context, msg, error: true);
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 60),
-          child: Form(
-            key: _formKey,
-            child: Column(children: [
-              const SizedBox(height: 40),
-
-              // Logo
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: _primary.withOpacity(0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.account_balance_wallet_rounded,
-                    size: 60, color: _primary),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.navyDark,
+        body: GestureDetector(
+          onTap: () => FocusScope.of(context).unfocus(),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppColors.navyDark, AppColors.navy],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
-              const SizedBox(height: 28),
-
-              const Text('Espace Administrateur',
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: _primary)),
-              const SizedBox(height: 8),
-              Text('Connectez-vous pour gérer la tontine',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
-
-              const SizedBox(height: 48),
-
-              // Email
-              TextFormField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Email requis';
-                  if (!v.contains('@')) return 'Email invalide';
-                  return null;
-                },
-                decoration: InputDecoration(
-                  labelText: 'Adresse Email',
-                  hintText: 'admin@tontine.com',
-                  prefixIcon: const Icon(Icons.email_outlined, color: _primary),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide(color: Colors.grey.shade300)),
-                  focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: _primary, width: 2)),
-                ),
+            ),
+            child: CustomScrollView(slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Column(children: [
+                  const Expanded(child: SafeArea(bottom: false, child: _Brand())),
+                  _sheet(context),
+                ]),
               ),
-              const SizedBox(height: 20),
-
-              // Mot de passe
-              TextFormField(
-                controller: _passwordCtrl,
-                obscureText: _isObscure,
-                textInputAction: TextInputAction.done,
-                onEditingComplete: _login,
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Mot de passe requis';
-                  if (v.length < 6) return 'Minimum 6 caractères';
-                  return null;
-                },
-                decoration: InputDecoration(
-                  labelText: 'Mot de passe',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: _primary),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                        _isObscure ? Icons.visibility : Icons.visibility_off,
-                        color: Colors.grey),
-                    onPressed: () => setState(() => _isObscure = !_isObscure),
-                  ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: BorderSide(color: Colors.grey.shade300)),
-                  focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: _primary, width: 2)),
-                ),
-              ),
-
-              // Mot de passe oublié
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const ForgotPasswordPage())),
-                  child: const Text('Mot de passe oublié ?',
-                      style: TextStyle(
-                          color: _primary, fontWeight: FontWeight.w600)),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Bouton connexion
-              SizedBox(
-                width: double.infinity, height: 55,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15)),
-                  ),
-                  onPressed: _isLoading ? null : _login,
-                  child: _isLoading
-                      ? const SizedBox(
-                    width: 24, height: 24,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2.5),
-                  )
-                      : const Text('SE CONNECTER',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold)),
-                ),
-              ),
-
-              const SizedBox(height: 40),
-
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.verified_user_outlined,
-                    size: 16, color: Colors.green),
-                const SizedBox(width: 8),
-                Text('Connexion sécurisée',
-                    style: TextStyle(
-                        color: Colors.grey.shade400, fontSize: 12)),
-              ]),
             ]),
           ),
         ),
       ),
     );
   }
+
+  Widget _sheet(BuildContext context) => Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.fromLTRB(24, 32, 24, 24 + MediaQuery.of(context).padding.bottom),
+        child: Form(
+          key: _formKey,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Connexion',
+                style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: AppColors.text)),
+            const SizedBox(height: 6),
+            const Text('Accédez à votre espace administrateur.',
+                style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+            const SizedBox(height: 28),
+
+            TextFormField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'Email requis';
+                if (!v.contains('@')) return 'Email invalide';
+                return null;
+              },
+              decoration: const InputDecoration(
+                labelText: 'Adresse email',
+                hintText: 'admin@tontine.com',
+                prefixIcon: Icon(Icons.alternate_email_rounded, size: 20, color: AppColors.textMuted),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            TextFormField(
+              controller: _passwordCtrl,
+              obscureText: _isObscure,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              onEditingComplete: _login,
+              validator: (v) {
+                if (v == null || v.isEmpty) return 'Mot de passe requis';
+                if (v.length < 6) return 'Minimum 6 caractères';
+                return null;
+              },
+              decoration: InputDecoration(
+                labelText: 'Mot de passe',
+                prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textMuted),
+                suffixIcon: IconButton(
+                  tooltip: _isObscure ? 'Afficher' : 'Masquer',
+                  icon: Icon(
+                      _isObscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                      size: 20,
+                      color: AppColors.textMuted),
+                  onPressed: () => setState(() => _isObscure = !_isObscure),
+                ),
+              ),
+            ),
+
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const ForgotPasswordPage())),
+                child: const Text('Mot de passe oublié ?',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: _isLoading ? null : _login,
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2))
+                  : const Text('Se connecter', style: TextStyle(fontSize: 16)),
+            ),
+            const SizedBox(height: 24),
+
+            const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.shield_outlined, size: 14, color: AppColors.textMuted),
+              SizedBox(width: 6),
+              Text('Connexion chiffrée et sécurisée',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            ]),
+          ]),
+        ),
+      );
+}
+
+/// En-tête de marque sur fond bleu nuit.
+class _Brand extends StatelessWidget {
+  const _Brand();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 48, 24, 40),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 68,
+            height: 68,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Image.asset('assets/images/logo.jpeg', fit: BoxFit.cover),
+          ),
+          const SizedBox(height: 22),
+          const Text('J-solution',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6)),
+          const SizedBox(height: 14),
+          Container(width: 36, height: 2, color: AppColors.gold),
+          const SizedBox(height: 14),
+          Text('GESTION DE TONTINE',
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.72),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 2.4)),
+        ]),
+      );
 }
