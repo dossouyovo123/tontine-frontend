@@ -274,11 +274,35 @@ class ApiService {
       (await req('GET', '/tontines')) as Map<String, dynamic>;
 
   // ── Membres ───────────────────────────────────────────────
-  Future<Map<String, dynamic>> getMembres({String? filter, String? search, int page = 1}) async {
-    var p = '/membres?page=$page';
-    if (filter != null) p += '&filter=$filter';
-    if (search != null) p += '&search=${Uri.encodeComponent(search)}';
-    return (await req('GET', p)) as Map<String, dynamic>;
+  /// Les listes du back sont paginées : on enchaîne les pages pour ne rien perdre.
+  static Future<Map<String, dynamic>> lireToutesLesPages(
+      Future<Map<String, dynamic>> Function(int page) lirePage) async {
+    final data = <dynamic>[];
+    var page = 1;
+    while (true) {
+      final r = await lirePage(page);
+      data.addAll((r['data'] as List?) ?? const []);
+      final derniere = (r['last_page'] as num?)?.toInt() ?? 1;
+      if (page >= derniere) break;
+      page++;
+    }
+    return {'data': data, 'total': data.length};
+  }
+
+  Future<Map<String, dynamic>> _toutesLesPages(String chemin) {
+    final sep = chemin.contains('?') ? '&' : '?';
+    return lireToutesLesPages((page) async =>
+        (await req('GET', '$chemin${sep}per_page=200&page=$page')) as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> getMembres({String? filter, String? search}) {
+    var p = '/membres';
+    final q = [
+      if (filter != null) 'filter=$filter',
+      if (search != null) 'search=${Uri.encodeComponent(search)}',
+    ];
+    if (q.isNotEmpty) p += '?${q.join('&')}';
+    return _toutesLesPages(p);
   }
 
   Future<Map<String, dynamic>> getMembre(int id) async =>
@@ -332,10 +356,11 @@ class ApiService {
 
   // ── Sanctions ─────────────────────────────────────────────
   Future<Map<String, dynamic>> getSanctions({String? statut, int? membreId}) async {
-    var p = '/sanctions?';
-    if (statut   != null) p += 'statut=$statut&';
-    if (membreId != null) p += 'membre_id=$membreId';
-    return (await req('GET', p)) as Map<String, dynamic>;
+    final q = [
+      if (statut   != null) 'statut=$statut',
+      if (membreId != null) 'membre_id=$membreId',
+    ];
+    return _toutesLesPages(q.isEmpty ? '/sanctions' : '/sanctions?${q.join('&')}');
   }
 
   Future<Map<String, dynamic>> creerSanction({required int membreId, required String motif, String? notes, String? dateSanction}) async =>
@@ -351,9 +376,8 @@ class ApiService {
   Future<void> supprimerSanction(int id) async => req('DELETE', '/sanctions/$id');
 
   // ── Distributions ─────────────────────────────────────────
-  Future<Map<String, dynamic>> getDistributions({int? membreId}) async =>
-      (await req('GET', membreId != null ? '/distributions?membre_id=$membreId' : '/distributions'))
-      as Map<String, dynamic>;
+  Future<Map<String, dynamic>> getDistributions({int? membreId}) =>
+      _toutesLesPages(membreId != null ? '/distributions?membre_id=$membreId' : '/distributions');
 
   Future<Map<String, dynamic>> creerDistribution({required int membreId, required int montant, required String date, String? note}) async =>
       (await req('POST', '/distributions', body: {
