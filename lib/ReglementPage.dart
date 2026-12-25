@@ -8,7 +8,7 @@ class ReglementPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Règlement Intérieur"),
-        backgroundColor: const Color(0xFF1565C0),
+        backgroundColor: const Color(0xFF12305A),
         foregroundColor: Colors.white,
       ),
       body: Column(
@@ -20,7 +20,7 @@ class ReglementPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text("CONDITIONS D'UTILISATION",
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1565C0))),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF12305A))),
                   const Divider(),
                   _art("Art 1. Ponctualité", "Toute cotisation doit être versée avant le 5 du mois. Passé ce délai, une amende de 2.000 CFA sera appliquée automatiquement."),
                   _art("Art 2. Présence", "La présence aux réunions mensuelles est obligatoire. L'absence non justifiée coûte 1.000 CFA."),
@@ -35,7 +35,7 @@ class ReglementPage extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2E7D32),
+                backgroundColor: const Color(0xFF1F7A4D),
                 minimumSize: const Size(double.infinity, 50),
               ),
               onPressed: () => Navigator.pop(context, true), // Renvoie 'true' à la page précédente

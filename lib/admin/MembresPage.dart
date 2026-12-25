@@ -27,8 +27,8 @@ class _MembresPageState extends State<MembresPage> {
   // ── CORRECTION : _selectedTontine au niveau de la classe, pas dans initState
   TontineModel? _selectedTontine;
 
-  static const Color _primary = Color(0xFF1565C0);
-  static const Color _bg      = Color(0xFFF0F4F8);
+  static const Color _primary = Color(0xFF12305A);
+  static const Color _bg      = Color(0xFFF5F6F8);
 
   final _nomCtrl        = TextEditingController();
   final _telCtrl        = TextEditingController();
@@ -610,9 +610,9 @@ class _MembresPageState extends State<MembresPage> {
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Color(0xFF0D47A1),
-                      Color(0xFF1565C0),
-                      Color(0xFF1976D2)
+                      Color(0xFF0B1E3D),
+                      Color(0xFF12305A),
+                      Color(0xFF1E4A85)
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -678,7 +678,7 @@ class _MembresPageState extends State<MembresPage> {
                         prefixIcon:
                         const Icon(Icons.search, color: _primary),
                         filled: true,
-                        fillColor: const Color(0xFFF1F3F4),
+                        fillColor: const Color(0xFFF5F6F8),
                         contentPadding: EdgeInsets.zero,
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(30),
@@ -1081,7 +1081,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
   bool _isLoading       = true;
   bool _isGeneratingPdf = false;
 
-  static const Color _primary  = Color(0xFF1565C0);
+  static const Color _primary  = Color(0xFF12305A);
   static const Color _whatsapp = Color(0xFF25D366);
 
   @override
@@ -1607,10 +1607,10 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                   color:
-                  const Color(0xFFE65100).withOpacity(0.1),
+                  const Color(0xFFB7791F).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(12)),
               child: const Icon(Icons.picture_as_pdf_rounded,
-                  color: Color(0xFFE65100), size: 24),
+                  color: Color(0xFFB7791F), size: 24),
             ),
             const SizedBox(width: 14),
             Column(crossAxisAlignment: CrossAxisAlignment.start,
@@ -1728,7 +1728,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
             height: 48,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFE65100)),
+                  side: const BorderSide(color: Color(0xFFB7791F)),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14))),
               onPressed: _isGeneratingPdf
@@ -1739,10 +1739,10 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                     type: type, viaWhatsApp: false);
               },
               icon: const Icon(Icons.download_rounded,
-                  color: Color(0xFFE65100)),
+                  color: Color(0xFFB7791F)),
               label: const Text('Télécharger / Imprimer',
                   style: TextStyle(
-                      color: Color(0xFFE65100),
+                      color: Color(0xFFB7791F),
                       fontWeight: FontWeight.bold)),
             ),
           ),
@@ -1771,7 +1771,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
     final pct = m.progressionAnnuelle;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       body: CustomScrollView(slivers: [
         SliverAppBar(
           expandedHeight: 280, // légèrement agrandi pour la tontine
@@ -1799,8 +1799,8 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Color(0xFF0D47A1),
-                      Color(0xFF1565C0),
+                      Color(0xFF0B1E3D),
+                      Color(0xFF12305A),
                       Color(0xFF0288D1)
                     ],
                     begin: Alignment.topLeft,
@@ -2082,7 +2082,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
             const SizedBox(height: 8),
             FloatingActionButton.extended(
               heroTag: 'pdf',
-              backgroundColor: const Color(0xFFE65100),
+              backgroundColor: const Color(0xFFB7791F),
               onPressed:
               _isGeneratingPdf ? null : _showExportOptions,
               icon: _isGeneratingPdf

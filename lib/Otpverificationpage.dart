@@ -28,7 +28,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
   int  _countdown  = 60; // secondes avant de pouvoir renvoyer
   Timer? _timer;
 
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void initState() {
@@ -157,7 +157,7 @@ class _OtpVerificationPageState extends State<OtpVerificationPage> {
 
               const Text(
                 'Vérification OTP',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF1565C0)),
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF12305A)),
               ),
               const SizedBox(height: 12),
               RichText(

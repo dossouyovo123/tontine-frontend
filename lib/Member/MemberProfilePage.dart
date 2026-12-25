@@ -67,7 +67,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
             ),
             const SizedBox(height: 20),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E7D32), minimumSize: const Size(double.infinity, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1F7A4D), minimumSize: const Size(double.infinity, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () {
                 setState(() => onSave(controller.text));
                 Navigator.pop(context);
@@ -100,7 +100,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
             TextField(controller: newPass, obscureText: true, decoration: const InputDecoration(labelText: "Nouveau mot de passe")),
             const SizedBox(height: 25),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1565C0), minimumSize: const Size(double.infinity, 50)),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF12305A), minimumSize: const Size(double.infinity, 50)),
               onPressed: () => Navigator.pop(context),
               child: const Text("VALIDER", style: TextStyle(color: Colors.white)),
             ),
@@ -117,7 +117,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text("Ma Tontine", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF2E7D32),
+        backgroundColor: const Color(0xFF1F7A4D),
         elevation: 0,
         actions: [
           // MINI PHOTO DANS LE HEADER
@@ -139,7 +139,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
             Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                color: Color(0xFF2E7D32),
+                color: Color(0xFF1F7A4D),
                 borderRadius: BorderRadius.only(bottomLeft: Radius.circular(30), bottomRight: Radius.circular(30)),
               ),
               padding: const EdgeInsets.only(bottom: 30),
@@ -162,7 +162,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
                           onTap: _pickImage, // APPEL DE LA GALERIE
                           child: const CircleAvatar(
                             radius: 16,
-                            backgroundColor: Color(0xFF1565C0),
+                            backgroundColor: Color(0xFF12305A),
                             child: Icon(Icons.camera_alt, color: Colors.white, size: 16),
                           ),
                         ),
@@ -193,7 +193,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
                   _buildActionCard(Icons.menu_book_rounded, "Règlement intérieur", "Consulter les règles", () => _showReglement(context)),
                   const SizedBox(height: 35),
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E7D32), minimumSize: const Size(double.infinity, 55), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1F7A4D), minimumSize: const Size(double.infinity, 55), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                     onPressed: () {},
                     child: const Text("SAUVEGARDER", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ),
@@ -215,7 +215,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
 
   Widget _infoTile(IconData icon, String label, String value, VoidCallback onTap) => ListTile(onTap: onTap, leading: Icon(icon, color: Colors.grey[600]), title: Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)), subtitle: Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)), trailing: const Icon(Icons.edit, size: 16, color: Colors.blue));
 
-  Widget _buildActionCard(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(onTap: onTap, child: Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.green.withOpacity(0.2))), child: Row(children: [Icon(icon, color: const Color(0xFF2E7D32)), const SizedBox(width: 15), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold)), Text(sub, style: const TextStyle(fontSize: 11, color: Colors.grey))])), const Icon(Icons.chevron_right, size: 18, color: Colors.grey)])));
+  Widget _buildActionCard(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(onTap: onTap, child: Container(padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.green.withOpacity(0.2))), child: Row(children: [Icon(icon, color: const Color(0xFF1F7A4D)), const SizedBox(width: 15), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(fontWeight: FontWeight.bold)), Text(sub, style: const TextStyle(fontSize: 11, color: Colors.grey))])), const Icon(Icons.chevron_right, size: 18, color: Colors.grey)])));
 
   void _showReglement(BuildContext context) {
     showModalBottomSheet(
@@ -229,7 +229,7 @@ class _MemberProfilePageState extends State<MemberProfilePage> {
           padding: const EdgeInsets.all(25),
           child: Column(
             children: [
-              const Text("Règlement Intérieur", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32))),
+              const Text("Règlement Intérieur", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1F7A4D))),
               const Divider(height: 30),
               Expanded(child: ListView(controller: scroll, children: const [
                 Text("Art 1. Les cotisations sont obligatoires...", style: TextStyle(fontSize: 14)),

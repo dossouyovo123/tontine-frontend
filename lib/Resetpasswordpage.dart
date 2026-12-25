@@ -26,7 +26,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   bool  _isObscure2      = true;
   bool  _isLoading       = false;
 
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void dispose() {

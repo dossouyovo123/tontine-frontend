@@ -13,7 +13,7 @@ class _MemberDistributionsState extends State<MemberDistributions> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FA),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         title: const Text("Mes Gains / Distributions", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
@@ -31,9 +31,9 @@ class _MemberDistributionsState extends State<MemberDistributions> {
               onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
               decoration: InputDecoration(
                 hintText: "Rechercher un cycle ou une date...",
-                prefixIcon: const Icon(Icons.stars_rounded, color: Color(0xFF1565C0)),
+                prefixIcon: const Icon(Icons.stars_rounded, color: Color(0xFF12305A)),
                 filled: true,
-                fillColor: const Color(0xFFF1F3F4),
+                fillColor: const Color(0xFFF5F6F8),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
             ),
@@ -62,7 +62,7 @@ class _MemberDistributionsState extends State<MemberDistributions> {
       margin: const EdgeInsets.only(bottom: 15),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1565C0), Color(0xFF1E88E5)],
+          colors: [Color(0xFF12305A), Color(0xFF1E4A85)],
           begin: Alignment.topLeft, end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(15),
@@ -88,7 +88,7 @@ class _MemberDistributionsState extends State<MemberDistributions> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text("Téléchargement du reçu PDF en cours..."),
-        backgroundColor: Color(0xFF1565C0),
+        backgroundColor: Color(0xFF12305A),
         behavior: SnackBarBehavior.floating,
       ),
     );

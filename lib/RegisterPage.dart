@@ -27,14 +27,14 @@ class _RegisterPageState extends State<RegisterPage> {
                 // Header réduit
                 const CircleAvatar(
                   radius: 35, // Plus petit (était 45)
-                  backgroundColor: Color(0xFFF0F4F8),
-                  child: Icon(Icons.person_add_rounded, size: 35, color: Color(0xFF1565C0)),
+                  backgroundColor: Color(0xFFF5F6F8),
+                  child: Icon(Icons.person_add_rounded, size: 35, color: Color(0xFF12305A)),
                 ),
 
                 const SizedBox(height: 43), // Espacement réduit
 
                 const Text("Créer un compte",
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF1565C0))),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF12305A))),
 
                 const SizedBox(height: 5),
 
@@ -73,7 +73,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           width: 35,
                           child: Checkbox(
                             value: _isAccepted,
-                            activeColor: const Color(0xFF1565C0),
+                            activeColor: const Color(0xFF12305A),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                             onChanged: (val) => setState(() => _isAccepted = val!),
                           ),
@@ -87,7 +87,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                 TextSpan(
                                   text: " conditions et règlements intérieur",
                                   style: TextStyle(
-                                      color: Color(0xFF1565C0),
+                                      color: Color(0xFF12305A),
                                       fontWeight: FontWeight.bold,
                                       decoration: TextDecoration.none
                                   ),
@@ -109,7 +109,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   height: 50, // Moins haut (était 55)
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _isAccepted ? const Color(0xFF1565C0) : Colors.grey.shade300,
+                      backgroundColor: _isAccepted ? const Color(0xFF12305A) : Colors.grey.shade300,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 0,
                     ),
@@ -134,7 +134,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       onPressed: () => Navigator.pop(context),
                       child: const Text(
                           "Se connecter",
-                          style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF1565C0), fontSize: 13)
+                          style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF12305A), fontSize: 13)
                       ),
                     ),
                   ],
@@ -159,7 +159,7 @@ class _RegisterPageState extends State<RegisterPage> {
           contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 15),
           labelText: label,
           labelStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-          prefixIcon: Icon(icon, color: const Color(0xFF1565C0), size: 20),
+          prefixIcon: Icon(icon, color: const Color(0xFF12305A), size: 20),
           filled: true,
           fillColor: const Color(0xFFF8FAFC),
           enabledBorder: OutlineInputBorder(
@@ -168,7 +168,7 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF1565C0), width: 1.5),
+            borderSide: const BorderSide(color: Color(0xFF12305A), width: 1.5),
           ),
         ),
       ),

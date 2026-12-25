@@ -16,7 +16,7 @@ class _MemberCotisationsState extends State<MemberCotisations> {
     return DefaultTabController(
       length: 2, // Changé de 3 à 2
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F7FA),
+        backgroundColor: const Color(0xFFF5F6F8),
         appBar: AppBar(
           title: const Text("Mes Finances", style: TextStyle(fontWeight: FontWeight.bold)),
           centerTitle: true,
@@ -25,7 +25,7 @@ class _MemberCotisationsState extends State<MemberCotisations> {
           elevation: 0,
           actions: [
             IconButton(
-              icon: Icon(_isDescending ? Icons.sort_rounded : Icons.history_rounded, color: const Color(0xFF2E7D32)),
+              icon: Icon(_isDescending ? Icons.sort_rounded : Icons.history_rounded, color: const Color(0xFF1F7A4D)),
               onPressed: () {
                 setState(() => _isDescending = !_isDescending);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -49,9 +49,9 @@ class _MemberCotisationsState extends State<MemberCotisations> {
                 onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
                 decoration: InputDecoration(
                   hintText: "Rechercher un mois, une année...",
-                  prefixIcon: const Icon(Icons.search, color: Color(0xFF2E7D32)),
+                  prefixIcon: const Icon(Icons.search, color: Color(0xFF1F7A4D)),
                   filled: true,
-                  fillColor: const Color(0xFFF1F3F4),
+                  fillColor: const Color(0xFFF5F6F8),
                   contentPadding: const EdgeInsets.symmetric(vertical: 0),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -65,8 +65,8 @@ class _MemberCotisationsState extends State<MemberCotisations> {
             Container(
               color: Colors.white,
               child: const TabBar(
-                indicatorColor: Color(0xFF2E7D32),
-                labelColor: Color(0xFF2E7D32),
+                indicatorColor: Color(0xFF1F7A4D),
+                labelColor: Color(0xFF1F7A4D),
                 unselectedLabelColor: Colors.grey,
                 labelStyle: TextStyle(fontWeight: FontWeight.bold),
                 tabs: [

@@ -19,7 +19,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
   String? _error;
 
   static const Color _redDark = Color(0xFFB71C1C);
-  static const Color _bg      = Color(0xFFF0F4F8);
+  static const Color _bg      = Color(0xFFF5F6F8);
 
   final List<Map<String, dynamic>> _motifs = [
     {'label': 'Absence non justifiée', 'api_key': 'absence_non_justifiee', 'montant': kSanctionAbsence, 'icon': Icons.person_off_rounded,    'color': Colors.red},
@@ -259,7 +259,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
                 onPressed: _chargerSanctions),
           ],
           shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
         ),
         // ✅ Scroll global — padding bas dynamique selon clavier
         body: SingleChildScrollView(
@@ -346,7 +346,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: _selectedMembre != null ? _redDark : Colors.grey.shade300),
-              color: const Color(0xFFF8F9FA),
+              color: const Color(0xFFF5F6F8),
             ),
             child: Row(children: [
               Icon(Icons.person_search_rounded, color: _selectedMembre != null ? _redDark : Colors.grey),
@@ -375,7 +375,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: isSelected ? mc.withOpacity(0.1) : const Color(0xFFF8F9FA),
+                color: isSelected ? mc.withOpacity(0.1) : const Color(0xFFF5F6F8),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: isSelected ? mc : Colors.grey.shade200, width: isSelected ? 2 : 1),
               ),
@@ -425,7 +425,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.notes_rounded, color: _redDark, size: 20),
             hintText: 'Commentaire...',
-            filled: true, fillColor: const Color(0xFFF8F9FA),
+            filled: true, fillColor: const Color(0xFFF5F6F8),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: Colors.grey.shade300)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),

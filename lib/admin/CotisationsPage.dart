@@ -14,8 +14,8 @@ class _CotisationsPageState extends State<CotisationsPage> {
   String _searchQuery  = '';
   bool   _isLoading    = false;
 
-  static const Color _primary = Color(0xFF1565C0);
-  static const Color _bg      = Color(0xFFF0F4F8);
+  static const Color _primary = Color(0xFF12305A);
+  static const Color _bg      = Color(0xFFF5F6F8);
   static const Color _violet  = Color(0xFF6A1B9A);
 
   @override
@@ -752,7 +752,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
                 width: double.infinity,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF4A148C), _violet, Color(0xFF1565C0)],
+                    colors: [Color(0xFF4A148C), _violet, Color(0xFF12305A)],
                     begin: Alignment.topLeft, end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.only(

@@ -17,7 +17,7 @@ class NotificationsPage extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text("Préparation du message groupé pour WhatsApp..."),
-        backgroundColor: Color(0xFF1565C0),
+        backgroundColor: Color(0xFF12305A),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -30,16 +30,16 @@ class NotificationsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FA),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         title: const Text("Centre de Communication",
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF1565C0),
+        backgroundColor: const Color(0xFF12305A),
         centerTitle: true,
         elevation: 0,
         leading: const BackButton(color: Colors.white),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(25)),
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(0)),
         ),
       ),
       body: SingleChildScrollView(
@@ -191,7 +191,7 @@ class NotificationsPage extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Annuler", style: TextStyle(color: Colors.grey))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1565C0), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF12305A), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
             onPressed: () => _envoyerRappelGeneral(context),
             child: const Text("Générer", style: TextStyle(color: Colors.white)),
           ),

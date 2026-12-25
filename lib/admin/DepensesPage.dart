@@ -24,8 +24,8 @@ class _DepensesGestionPageState extends State<DepensesGestionPage> {
   File? _imageFile;
   bool _isSubmitting = false;
 
-  static const Color _primary = Color(0xFF1565C0);
-  static const Color _accent  = Color(0xFFE53935);
+  static const Color _primary = Color(0xFF12305A);
+  static const Color _accent  = Color(0xFFB42318);
 
   @override
   void dispose() {
@@ -86,7 +86,7 @@ class _DepensesGestionPageState extends State<DepensesGestionPage> {
     final fmt = NumberFormat('#,###', 'fr_FR');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         backgroundColor: _accent,
         elevation: 0, centerTitle: true,
@@ -97,7 +97,7 @@ class _DepensesGestionPageState extends State<DepensesGestionPage> {
           onPressed: () => Navigator.pop(context),
         ),
         shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -295,8 +295,8 @@ class _HistoriqueDepensesPageState extends State<HistoriqueDepensesPage> {
   String? _error;
   String  _searchQuery = '';
 
-  static const Color _accent  = Color(0xFFE53935);
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _accent  = Color(0xFFB42318);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void initState() { super.initState(); _charger(); }
@@ -542,7 +542,7 @@ class _HistoriqueDepensesPageState extends State<HistoriqueDepensesPage> {
     final fmt = NumberFormat('#,###', 'fr_FR');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         backgroundColor: _accent,
         elevation: 0, centerTitle: true,
@@ -558,7 +558,7 @@ class _HistoriqueDepensesPageState extends State<HistoriqueDepensesPage> {
               onPressed: _charger),
         ],
         shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _accent,

@@ -15,9 +15,9 @@ enum _Filtre { aEncaisser, payes, tous }
 
 class _EncaissementPageState extends State<EncaissementPage> {
   static const _navy  = Color(0xFF0B1F44);
-  static const _blue  = Color(0xFF1565C0);
-  static const _gold  = Color(0xFFFFB300);
-  static const _green = Color(0xFF2E7D32);
+  static const _blue  = Color(0xFF12305A);
+  static const _gold  = Color(0xFFC9A24B);
+  static const _green = Color(0xFF1F7A4D);
   static const _bg    = Color(0xFFF4F6FB);
 
   final _fmt = NumberFormat('#,###', 'fr_FR');
@@ -182,7 +182,7 @@ class _EncaissementPageState extends State<EncaissementPage> {
       decoration: const BoxDecoration(
         gradient: LinearGradient(
             colors: [_navy, _blue], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(0)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

@@ -23,9 +23,9 @@ const Map<String, String> kCategorieLibelles = {
 };
 
 const Map<String, Color> kCategorieColors = {
-  'petits':  Color(0xFF2E7D32),
-  'moyens':  Color(0xFF1565C0),
-  'grands':  Color(0xFFE65100),
+  'petits':  Color(0xFF1F7A4D),
+  'moyens':  Color(0xFF12305A),
+  'grands':  Color(0xFFB7791F),
   'premium': Color(0xFF6A1B9A),
 };
 

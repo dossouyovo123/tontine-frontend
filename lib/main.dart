@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import '../Core/Tontine_store.dart';
 import 'package:intl/intl.dart';
+import 'Core/app_theme.dart';
 import 'LoginPage.dart';
 import 'ChangePasswordPage.dart';
 import 'admin/DashboardPage.dart';
@@ -39,11 +40,7 @@ class TontineAdminApp extends StatelessWidget {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'J-solution',
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
-          scaffoldBackgroundColor: const Color(0xFFF0F4F8),
-        ),
+        theme: AppTheme.light,
         initialRoute: '/login',
         routes: {
           '/login': (_) => const LoginPage(),
@@ -77,12 +74,12 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
         style: const TextStyle(
             color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
     centerTitle: true,
-    backgroundColor: const Color(0xFF1565C0),
+    backgroundColor: const Color(0xFF12305A),
     elevation: 0,
     leading: showBackButton ? const BackButton(color: Colors.white) : null,
     actions: actions,
     shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(25))),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
     systemOverlayStyle: SystemUiOverlayStyle.light,
   );
 
@@ -152,7 +149,7 @@ class _MainNavigationState extends State<MainNavigation> {
       child: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor:   const Color(0xFF1565C0),
+        selectedItemColor:   const Color(0xFF12305A),
         unselectedItemColor: Colors.grey.shade400,
         backgroundColor: Colors.white,
         elevation: 0,
@@ -171,12 +168,12 @@ class _MainNavigationState extends State<MainNavigation> {
 
 class AdminMoreMenu extends StatelessWidget {
   const AdminMoreMenu({super.key});
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: const CustomAppBar(title: 'Menu Administrateur'),
       body: Column(children: [
         _buildProfileHeader(),
@@ -186,15 +183,15 @@ class AdminMoreMenu extends StatelessWidget {
             const _SectionLabel('GESTION'),
             _buildMenuTile(context,
                 Icons.point_of_sale_rounded,
-                const Color(0xFF2E7D32),
-                [const Color(0xFF1B5E20), const Color(0xFF43A047)],
+                const Color(0xFF1F7A4D),
+                [const Color(0xFF16583A), const Color(0xFF2E8B57)],
                 'Caisse du jour',
                 'Encaissements par administrateur',
                 const CaissePage()),
             _buildMenuTile(context,
                 Icons.manage_accounts_rounded,
-                const Color(0xFF1565C0),
-                [const Color(0xFF0D47A1), const Color(0xFF1976D2)],
+                const Color(0xFF12305A),
+                [const Color(0xFF0B1E3D), const Color(0xFF1E4A85)],
                 'Administrateurs',
                 'Créer et désactiver les comptes',
                 const AdminsPage()),
@@ -208,8 +205,8 @@ class AdminMoreMenu extends StatelessWidget {
 
             _buildMenuTile(context,
                 Icons.receipt_long_rounded,
-                const Color(0xFFE53935),
-                [const Color(0xFFE53935), const Color(0xFFEF5350)],
+                const Color(0xFFB42318),
+                [const Color(0xFFB42318), const Color(0xFFEF5350)],
                 'Gestion des Dépenses',
                 'Enregistrer et suivre les dépenses',
                 const DepensesGestionPage()),
@@ -218,8 +215,8 @@ class AdminMoreMenu extends StatelessWidget {
             const _SectionLabel('HISTORIQUES'),
             _buildMenuTile(context,
                 Icons.stars_rounded,
-                const Color(0xFFFF8F00),
-                [const Color(0xFFFF8F00), const Color(0xFFFFB300)],
+                const Color(0xFFB7791F),
+                [const Color(0xFFB7791F), const Color(0xFFC9A24B)],
                 'Bénéfice Complet',
                 'Prélèvements après 52 semaines',
                 const BeneficePage()),
@@ -240,7 +237,7 @@ class AdminMoreMenu extends StatelessWidget {
             // ← NOUVEAU
             _buildMenuTile(context,
                 Icons.receipt_long_rounded,
-                const Color(0xFFE53935),
+                const Color(0xFFB42318),
                 [Colors.red.shade800, Colors.red.shade600],
                 'Historique Dépenses',
                 'Toutes les dépenses enregistrées',
@@ -252,15 +249,15 @@ class AdminMoreMenu extends StatelessWidget {
             if (!ApiService().estPrincipal)
               _buildMenuTile(context,
                   Icons.point_of_sale_rounded,
-                  const Color(0xFF2E7D32),
-                  [const Color(0xFF1B5E20), const Color(0xFF43A047)],
+                  const Color(0xFF1F7A4D),
+                  [const Color(0xFF16583A), const Color(0xFF2E8B57)],
                   'Ma caisse du jour',
                   'Total de mes encaissements',
                   const CaissePage()),
             _buildMenuTile(context,
                 Icons.admin_panel_settings_rounded,
-                const Color(0xFF1565C0),
-                [const Color(0xFF0D47A1), const Color(0xFF1976D2)],
+                const Color(0xFF12305A),
+                [const Color(0xFF0B1E3D), const Color(0xFF1E4A85)],
                 'Profil Administrateur',
                 'Informations personnelles et sécurité',
                 const ProfilAdminPage()),
@@ -277,7 +274,7 @@ class AdminMoreMenu extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
     decoration: const BoxDecoration(
       gradient: LinearGradient(
-          colors: [Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1976D2)],
+          colors: [Color(0xFF0B1E3D), Color(0xFF12305A), Color(0xFF1E4A85)],
           begin: Alignment.topLeft, end: Alignment.bottomRight),
       borderRadius: BorderRadius.only(
           bottomLeft:  Radius.circular(28),
@@ -459,11 +456,11 @@ class _HistoriqueDistributionsPageState
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,###', 'fr_FR');
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         title: const Text('Historique Distributions',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF1565C0),
+        backgroundColor: const Color(0xFF12305A),
         centerTitle: true,
         elevation: 0,
         // ✅ Même bouton retour que SanctionsPage et HistoriqueSanctionsPage
@@ -477,7 +474,7 @@ class _HistoriqueDistributionsPageState
               onPressed: _charger),
         ],
         shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       body: Column(children: [
         Container(
@@ -499,7 +496,7 @@ class _HistoriqueDistributionsPageState
             onChanged: (v) => setState(() => _searchQuery = v),
             decoration: InputDecoration(
               hintText: 'Rechercher un bénéficiaire...',
-              prefixIcon: const Icon(Icons.search, color: Color(0xFF1565C0)),
+              prefixIcon: const Icon(Icons.search, color: Color(0xFF12305A)),
               filled: true, fillColor: Colors.white, contentPadding: EdgeInsets.zero,
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
@@ -712,7 +709,7 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,###', 'fr_FR');
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         title: const Text('Historique Sanctions',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -730,7 +727,7 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
               onPressed: _charger),
         ],
         shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       body: Column(children: [
         // ── Résumé stats ────────────────────────────────────
@@ -902,7 +899,7 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
   bool _isLoading     = false;
   bool _isLoadingData = true;
 
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void initState() { super.initState(); _chargerProfil(); }
@@ -959,7 +956,7 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         title: const Text('Profil Administrateur',
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
@@ -975,9 +972,9 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
               height: 100, width: double.infinity,
               decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                      colors: [Color(0xFF0D47A1), Color(0xFF1565C0)]),
+                      colors: [Color(0xFF0B1E3D), Color(0xFF12305A)]),
                   borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(30))),
+                      bottom: Radius.circular(0))),
             ),
             Positioned(
               top: 30,

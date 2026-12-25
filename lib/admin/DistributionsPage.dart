@@ -29,8 +29,8 @@ class _DistributionsPageState extends State<DistributionsPage> {
   bool    _isLoading = true;
   String? _error;
 
-  static const Color _primary = Color(0xFF1565C0);
-  static const Color _bg      = Color(0xFFF4F7FA);
+  static const Color _primary = Color(0xFF12305A);
+  static const Color _bg      = Color(0xFFF5F6F8);
 
   @override
   void initState() {
@@ -430,7 +430,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF8F9FA),
+                    color: const Color(0xFFF5F6F8),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                         color: _selectedMembre != null ? _primary : Colors.grey.shade300,
@@ -527,7 +527,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _selectedMembre == null ? Colors.grey : const Color(0xFF2E7D32),
+                    backgroundColor: _selectedMembre == null ? Colors.grey : const Color(0xFF1F7A4D),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
@@ -652,7 +652,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
     prefixIcon: Icon(icon, color: _primary, size: 20),
     hintText: hint,
     hintStyle: TextStyle(color: Colors.grey.shade400),
-    filled: true, fillColor: const Color(0xFFF8F9FA),
+    filled: true, fillColor: const Color(0xFFF5F6F8),
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     border: OutlineInputBorder(

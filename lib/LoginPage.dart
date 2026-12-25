@@ -16,7 +16,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordCtrl = TextEditingController();
   final _formKey      = GlobalKey<FormState>();
 
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void dispose() {

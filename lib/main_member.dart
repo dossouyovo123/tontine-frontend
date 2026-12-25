@@ -33,7 +33,7 @@ class _MainNavigationMembreState extends State<MainNavigationMembre> {
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed, // OBLIGATOIRE pour 4 éléments
         currentIndex: _currentIndex,
-        selectedItemColor: const Color(0xFF2E7D32),
+        selectedItemColor: const Color(0xFF1F7A4D),
         unselectedItemColor: Colors.grey,
         onTap: (int index) {
           setState(() {

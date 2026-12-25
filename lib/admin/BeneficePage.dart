@@ -19,8 +19,8 @@ class _BeneficePageState extends State<BeneficePage> {
   String? _error;
   int _annee = DateTime.now().year;
 
-  static const Color _gold    = Color(0xFFFF8F00);
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _gold    = Color(0xFFB7791F);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void initState() { super.initState(); _charger(); }
@@ -114,7 +114,7 @@ class _BeneficePageState extends State<BeneficePage> {
     final fmt = NumberFormat('#,###', 'fr_FR');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         backgroundColor: _gold,
         elevation: 0,
@@ -138,7 +138,7 @@ class _BeneficePageState extends State<BeneficePage> {
             ),
         ],
         shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       body: Column(children: [
 
@@ -148,7 +148,7 @@ class _BeneficePageState extends State<BeneficePage> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFFF8F00), Color(0xFFFFB300)],
+              colors: [Color(0xFFB7791F), Color(0xFFC9A24B)],
               begin: Alignment.topLeft, end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(20),
@@ -194,7 +194,7 @@ class _BeneficePageState extends State<BeneficePage> {
                 icon: _isCalculating
                     ? const SizedBox(width: 16, height: 16,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Color(0xFFFF8F00)))
+                        strokeWidth: 2, color: Color(0xFFB7791F)))
                     : const Icon(Icons.calculate_rounded, size: 18),
                 label: Text(
                   _isCalculating ? 'Calcul en cours...' : 'CALCULER LES BÉNÉFICES',
@@ -275,7 +275,7 @@ class _BeneficePageState extends State<BeneficePage> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFFFB300).withOpacity(0.3)),
+              border: Border.all(color: const Color(0xFFC9A24B).withOpacity(0.3)),
               boxShadow: [BoxShadow(
                   color: Colors.black.withOpacity(0.04),
                   blurRadius: 8, offset: const Offset(0, 3))],
@@ -288,7 +288,7 @@ class _BeneficePageState extends State<BeneficePage> {
                   width: 48, height: 48,
                   decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                          colors: [Color(0xFFFF8F00), Color(0xFFFFB300)]),
+                          colors: [Color(0xFFB7791F), Color(0xFFC9A24B)]),
                       shape: BoxShape.circle),
                   child: Center(child: Text(nom.isNotEmpty ? nom[0] : '?',
                       style: const TextStyle(color: Colors.white,

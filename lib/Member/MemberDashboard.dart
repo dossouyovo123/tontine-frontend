@@ -7,10 +7,10 @@ class MemberDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF5F6F8),
       appBar: AppBar(
         title: const Text("Ma Tontine", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF2E7D32),
+        backgroundColor: const Color(0xFF1F7A4D),
         elevation: 0,
         actions: [
           // ICÔNE NOTIFICATION AVEC BADGE
@@ -46,7 +46,7 @@ class MemberDashboard extends StatelessWidget {
                 Container(
                   height: 120,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF2E7D32),
+                    color: Color(0xFF1F7A4D),
                     borderRadius: BorderRadius.only(bottomLeft: Radius.circular(40), bottomRight: Radius.circular(40)),
                   ),
                 ),
@@ -82,7 +82,7 @@ class MemberDashboard extends StatelessWidget {
                   const SizedBox(height: 15),
 
                   // CARTES STYLE MAQUETTE (AVEC DÉGRADÉS)
-                  _buildCoolCard("Mes Cotisations", "20,000 CFA", [Color(0xFF1976D2), Color(0xFF42A5F5)], Icons.account_balance_wallet),
+                  _buildCoolCard("Mes Cotisations", "20,000 CFA", [Color(0xFF1E4A85), Color(0xFF42A5F5)], Icons.account_balance_wallet),
                   _buildCoolCard("Mes Sanctions", "5,000 CFA", [Color(0xFFD32F2F), Color(0xFFEF5350)], Icons.gavel_rounded),
                   _buildCoolCard("Mes Distributions", "50,000 CFA", [Color(0xFF388E3C), Color(0xFF66BB6A)], Icons.stars_rounded),
 
@@ -93,7 +93,7 @@ class MemberDashboard extends StatelessWidget {
                       const Text("Dernières alertes", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       TextButton (
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationPage())),
-                        child: const Text("Voir tout", style: TextStyle(color: Color(0xFF2E7D32))),
+                        child: const Text("Voir tout", style: TextStyle(color: Color(0xFF1F7A4D))),
                       )
                     ],
                   ),

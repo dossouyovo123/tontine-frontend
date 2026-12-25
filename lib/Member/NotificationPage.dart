@@ -8,7 +8,7 @@ class NotificationPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Mes Notifications"),
-        backgroundColor: const Color(0xFF2E7D32),
+        backgroundColor: const Color(0xFF1F7A4D),
         foregroundColor: Colors.white,
       ),
       body: ListView(

@@ -17,7 +17,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final _emailCtrl = TextEditingController();
   bool  _isLoading = false;
 
-  static const Color _primary = Color(0xFF1565C0);
+  static const Color _primary = Color(0xFF12305A);
 
   @override
   void dispose() { _emailCtrl.dispose(); super.dispose(); }

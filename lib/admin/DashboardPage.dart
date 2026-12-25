@@ -24,8 +24,8 @@ class _DashboardPageState extends State<DashboardPage>
   late AnimationController _animCtrl;
   late Animation<double>   _fadeAnim;
 
-  static const Color _primary = Color(0xFF1565C0);
-  static const Color _bg      = Color(0xFFF4F7FA);
+  static const Color _primary = Color(0xFF12305A);
+  static const Color _bg      = Color(0xFFF5F6F8);
 
   // ── Dates locales ─────────────────────────────────────────
   DateTime get _premierSamediJanvier {
@@ -165,7 +165,7 @@ class _DashboardPageState extends State<DashboardPage>
           ),
         ],
         shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(25))),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
       ),
       body: RefreshIndicator(
         color: _primary,
@@ -215,9 +215,9 @@ class _DashboardPageState extends State<DashboardPage>
           _buildSectionTitle(Icons.today_rounded, "Collecte de la semaine"),
           const SizedBox(height: 10),
           _grid3([
-            _buildStatCard('$nbPayes',              'Payés', const Color(0xFF43A047), Icons.check_circle_rounded),
-            _buildStatCard('$nbRetard',             'En retard',     const Color(0xFFE53935), Icons.warning_amber_rounded),
-            _buildStatCard('${fmt.format(collecte)} F', 'Collecté',  const Color(0xFF1E88E5), Icons.savings_rounded),
+            _buildStatCard('$nbPayes',              'Payés', const Color(0xFF2E8B57), Icons.check_circle_rounded),
+            _buildStatCard('$nbRetard',             'En retard',     const Color(0xFFB42318), Icons.warning_amber_rounded),
+            _buildStatCard('${fmt.format(collecte)} F', 'Collecté',  const Color(0xFF1E4A85), Icons.savings_rounded),
           ]),
 
           const SizedBox(height: 22),
@@ -226,7 +226,7 @@ class _DashboardPageState extends State<DashboardPage>
           const SizedBox(height: 10),
           _grid2([
             _buildStatCard('$total',    'Total Membres',    const Color(0xFF3949AB), Icons.group_add_rounded),
-            _buildStatCard('$actifs',   'Membres Actifs',   const Color(0xFF1E88E5), Icons.people_alt_rounded),
+            _buildStatCard('$actifs',   'Membres Actifs',   const Color(0xFF1E4A85), Icons.people_alt_rounded),
             _buildStatCard('$inactifs', 'Membres Inactifs', Colors.blueGrey,         Icons.pause_circle_rounded),
             _buildStatCard('$abandons', 'Abandons',         const Color(0xFF8E24AA), Icons.exit_to_app_rounded),
           ]),
@@ -236,15 +236,15 @@ class _DashboardPageState extends State<DashboardPage>
           _buildSectionTitle(Icons.account_balance_wallet_rounded, "Bilan Financier"),
           const SizedBox(height: 10),
           _grid2([
-            _buildStatCard('${fmt.format(cots)} F',   'Total Cotisations',   const Color(0xFF43A047), Icons.arrow_downward_rounded),
-            _buildStatCard('${fmt.format(distrs)} F', 'Total Distributions', const Color(0xFFFB8C00), Icons.outbox_rounded),
+            _buildStatCard('${fmt.format(cots)} F',   'Total Cotisations',   const Color(0xFF2E8B57), Icons.arrow_downward_rounded),
+            _buildStatCard('${fmt.format(distrs)} F', 'Total Distributions', const Color(0xFFB7791F), Icons.outbox_rounded),
           ]),
           const SizedBox(height: 10),
           _buildSubSectionTitle(Icons.gavel_rounded, "Sanctions"),
           const SizedBox(height: 8),
           _grid2([
             _buildStatCard('${fmt.format(sanctEncaisse)} F', 'Sanctions Payées',     const Color(0xFF00897B), Icons.check_circle_outline_rounded),
-            _buildStatCard('${fmt.format(sanctAttente)} F',  'Sanctions en attente', const Color(0xFFE53935), Icons.hourglass_top_rounded),
+            _buildStatCard('${fmt.format(sanctAttente)} F',  'Sanctions en attente', const Color(0xFFB42318), Icons.hourglass_top_rounded),
           ]),
 
           const SizedBox(height: 22),
@@ -255,13 +255,13 @@ class _DashboardPageState extends State<DashboardPage>
             _buildStatCard(
               '${fmt.format(safeInt(data['benefices']?['total']))} F',
               'Bénéfices 52 sem.',
-              const Color(0xFFFF8F00),
+              const Color(0xFFB7791F),
               Icons.stars_rounded,
             ),
             _buildStatCard(
               '${fmt.format(safeInt(data['depenses']?['total']))} F',
               'Total Dépenses',
-              const Color(0xFFE53935),
+              const Color(0xFFB42318),
               Icons.receipt_long_rounded,
             ),
           ]),
@@ -296,7 +296,7 @@ class _DashboardPageState extends State<DashboardPage>
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-            colors: [Color(0xFF0D47A1), Color(0xFF1565C0)],
+            colors: [Color(0xFF0B1E3D), Color(0xFF12305A)],
             begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [BoxShadow(
