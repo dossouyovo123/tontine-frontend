@@ -106,7 +106,10 @@ class _MainNavigationState extends State<MainNavigation> {
   late final bool _principal = ApiService().estPrincipal;
 
   late final List<Widget> _pages = _principal
-      ? const [DashboardPage(), MembresPage(), EncaissementPage(), DistributionsPage(), AdminMoreMenu()]
+      ? [
+          DashboardPage(onOuvrirOnglet: (i) => setState(() => _currentIndex = i)),
+          const MembresPage(), const EncaissementPage(), const DistributionsPage(), const AdminMoreMenu(),
+        ]
       : const [EncaissementPage(), MembresPage(), AdminMoreMenu()];
 
   static const _itemsPrincipal = <NavItem>[

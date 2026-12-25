@@ -3,9 +3,12 @@ import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
+import 'DashboardContent.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  /// Bascule vers un onglet de la barre de navigation (1 Membres, 2 Encaisser, 3 Distributions).
+  final ValueChanged<int>? onOuvrirOnglet;
+  const DashboardPage({super.key, this.onOuvrirOnglet});
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
@@ -14,6 +17,7 @@ class _DashboardPageState extends State<DashboardPage>
     with SingleTickerProviderStateMixin {
 
   Map<String, dynamic>? _data;
+  int? _caisseDuJour;
   bool    _isLoading = true;
   String? _error;
 
@@ -34,9 +38,6 @@ class _DashboardPageState extends State<DashboardPage>
     return jan1.add(Duration(days: j));
   }
 
-  DateTime _dateDuSamedi(int s) =>
-      _premierSamediJanvier.add(Duration(days: (s - 1) * 7));
-
   int get _semaineCourante {
     final debut = _premierSamediJanvier;
     final now   = DateTime.now();
@@ -51,8 +52,6 @@ class _DashboardPageState extends State<DashboardPage>
   }
 
   bool   get _estSamediAujourdhui => DateTime.now().weekday == DateTime.saturday;
-  String get _dateSamediCourant   => DateFormat('dd/MM/yyyy').format(_dateDuSamedi(_semaineCourante));
-  String get _dateSamediSuivant   => DateFormat('dd/MM/yyyy').format(_prochainSamedi);
 
   int safeInt(dynamic v) {
     if (v == null) return 0;
@@ -100,6 +99,7 @@ class _DashboardPageState extends State<DashboardPage>
     try {
       final res = await ApiService().getDashboard();
       if (!mounted) return;
+      _chargerCaisse();
 
       setState(() {
         _data      = res;
@@ -126,6 +126,14 @@ class _DashboardPageState extends State<DashboardPage>
     }
   }
 
+  // La caisse du jour est secondaire : son échec ne bloque pas l'accueil.
+  Future<void> _chargerCaisse() async {
+    try {
+      final c = await ApiService().getCaisse(DateFormat('yyyy-MM-dd').format(DateTime.now()));
+      if (mounted) setState(() => _caisseDuJour = safeInt(c['total']));
+    } catch (_) {}
+  }
+
   // ── Redirect sécurisée ─────────────────────────────────────
   void _redirectLogin() {
     if (_isNavigatingToLogin || !mounted) return;
@@ -143,218 +151,32 @@ class _DashboardPageState extends State<DashboardPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppTopBar(
-        title: 'Tableau de bord',
-        subtitle: 'Vue d\'ensemble de la tontine',
-        showBack: false,
-        actions: [
-          _isLoading
-              ? const Padding(
-                  padding: EdgeInsets.only(left: 6, right: 8),
-                  child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
-                )
-              : AppBarAction(
-                  icon: Icons.refresh_rounded,
-                  tooltip: 'Actualiser',
-                  onPressed: _rafraichir,
-                ),
-        ],
-      ),
-      body: RefreshIndicator(
-        color: AppColors.navy,
-        onRefresh: _rafraichir,
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator(color: AppColors.navy))
-            : _error != null
-                ? _buildError()
-                : _buildBody(context),
-      ),
-    );
-  }
-
-  // ── CORPS ─────────────────────────────────────────────────
-  Widget _buildBody(BuildContext context) {
-    final fmt  = NumberFormat('#,###', 'fr_FR');
-    final data = _data;
-    if (data == null) return const Center(child: CircularProgressIndicator(color: AppColors.navy));
-
-    final m        = (data['membres']  as Map?) ?? {};
-    final total    = safeInt(m['total']);
-    final actifs   = safeInt(m['actifs']);
-    final inactifs = safeInt(m['inactifs']);
-    final abandons = safeInt(m['abandonnes']);
-
-    final cs       = (data['cotisations_semaine'] as Map?) ?? {};
-    final nbPayes  = safeInt(cs['payes']);
-    final nbRetard = safeInt(cs['retard']);
-    final collecte = safeInt(cs['collecte']);
-
-    final t             = (data['totaux'] as Map?) ?? {};
-    final cots          = safeInt(t['cotisations']);
-    final distrs        = safeInt(t['distributions']);
-    final sanctEncaisse = safeInt(t['sanctions_encaisse']);
-    final sanctAttente  = safeInt(t['sanctions_en_attente']);
-
-    String f(int v) => '${fmt.format(v)} F';
-
-    return FadeTransition(
-      opacity: _fadeAnim,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-
-          _buildHero(collecte: collecte, nbPayes: nbPayes, nbRetard: nbRetard, actifs: actifs, f: f),
-          const SizedBox(height: 12),
-          _buildCalendrier(),
-
-          const SectionLabel('Collecte de la semaine'),
-          StatGrid(columns: 3, children: [
-            StatTile(value: '$nbPayes', label: 'Payés',
-                icon: Icons.check_circle_outline_rounded, color: AppColors.success),
-            StatTile(value: '$nbRetard', label: 'En retard',
-                icon: Icons.schedule_rounded, color: AppColors.danger),
-            StatTile(value: f(collecte), label: 'Collecté',
-                icon: Icons.savings_outlined, color: AppColors.navy),
-          ]),
-
-          const SectionLabel('Membres'),
-          StatGrid(children: [
-            StatTile(value: '$total', label: 'Total membres',
-                icon: Icons.groups_outlined, color: AppColors.navy),
-            StatTile(value: '$actifs', label: 'Membres actifs',
-                icon: Icons.how_to_reg_outlined, color: AppColors.success),
-            StatTile(value: '$inactifs', label: 'Membres inactifs',
-                icon: Icons.pause_circle_outline_rounded, color: AppColors.textMuted),
-            StatTile(value: '$abandons', label: 'Abandons',
-                icon: Icons.person_off_outlined, color: AppColors.warning),
-          ]),
-
-          const SectionLabel('Bilan financier'),
-          StatGrid(children: [
-            StatTile(value: f(cots), label: 'Total cotisations',
-                icon: Icons.south_west_rounded, color: AppColors.success),
-            StatTile(value: f(distrs), label: 'Total distributions',
-                icon: Icons.north_east_rounded, color: AppColors.navy),
-          ]),
-
-          const SectionLabel('Sanctions'),
-          StatGrid(children: [
-            StatTile(value: f(sanctEncaisse), label: 'Sanctions payées',
-                icon: Icons.task_alt_rounded, color: AppColors.success),
-            StatTile(value: f(sanctAttente), label: 'Sanctions en attente',
-                icon: Icons.hourglass_empty_rounded, color: AppColors.danger),
-          ]),
-
-          const SectionLabel('Bénéfices et dépenses'),
-          StatGrid(children: [
-            StatTile(value: f(safeInt(data['benefices']?['total'])), label: 'Bénéfices 52 sem.',
-                icon: Icons.trending_up_rounded, color: AppColors.gold),
-            StatTile(value: f(safeInt(data['depenses']?['total'])), label: 'Total dépenses',
-                icon: Icons.receipt_long_outlined, color: AppColors.danger),
-          ]),
-
-          const SizedBox(height: 24),
-          Center(child: Text(
-            'Mise à jour à ${TimeOfDay.now().format(context)}',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-          )),
-        ]),
-      ),
-    );
-  }
-
-  // ── EN-TÊTE : COLLECTE DE LA SEMAINE ──────────────────────
-  Widget _buildHero({
-    required int collecte,
-    required int nbPayes,
-    required int nbRetard,
-    required int actifs,
-    required String Function(int) f,
-  }) {
-    final attendus = nbPayes + nbRetard > 0 ? nbPayes + nbRetard : actifs;
-    final ratio = attendus > 0 ? (nbPayes / attendus).clamp(0.0, 1.0) : 0.0;
-    return HeroCard(
-      label: 'Semaine $_semaineCourante · samedi $_dateSamediCourant',
-      value: f(collecte),
-      caption: 'Collecté cette semaine',
-      icon: Icons.account_balance_outlined,
-      footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text('$nbPayes sur $attendus membres ont payé',
-                style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600)),
-          ),
-          Text('${(ratio * 100).toStringAsFixed(0)} %',
-              style: const TextStyle(
-                  color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
-        ]),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 4,
-            backgroundColor: Colors.white.withValues(alpha: 0.15),
-            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.gold),
-          ),
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.navy,
+          onRefresh: _rafraichir,
+          child: _isLoading && _data == null
+              ? const Center(child: CircularProgressIndicator(color: AppColors.navy))
+              : _error != null && _data == null
+                  ? _buildError()
+                  : FadeTransition(
+                      opacity: _fadeAnim,
+                      child: DashboardContent(
+                        data: _data ?? const {},
+                        nomAdmin: ApiService().nomAdmin,
+                        caisseDuJour: _caisseDuJour,
+                        semaine: _semaineCourante,
+                        joursAvantSamedi: _estSamediAujourdhui
+                            ? 0
+                            : _prochainSamedi.difference(DateTime.now()).inDays + 1,
+                        actualisation: _isLoading,
+                        onActualiser: _rafraichir,
+                        onOnglet: widget.onOuvrirOnglet,
+                      ),
+                    ),
         ),
-      ]),
-    );
-  }
-
-  // ── CALENDRIER DE L'ANNÉE ─────────────────────────────────
-  Widget _buildCalendrier() {
-    final pct = _semaineCourante / 52.0;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          IconBadge(
-            icon: _estSamediAujourdhui ? Icons.event_available_outlined : Icons.event_outlined,
-            color: _estSamediAujourdhui ? AppColors.success : AppColors.navy,
-            size: 36,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                _estSamediAujourdhui ? 'Journée de collecte' : 'Prochain samedi',
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _estSamediAujourdhui ? 'Aujourd\'hui' : _dateSamediSuivant,
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text),
-              ),
-            ]),
-          ),
-          StatusPill(
-            label: 'Semaine $_semaineCourante / 52',
-            color: AppColors.navy,
-          ),
-        ]),
-        const SizedBox(height: 14),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: pct,
-            minHeight: 4,
-            backgroundColor: AppColors.border,
-            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.navy),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text('${(pct * 100).toStringAsFixed(0)} % de l\'année écoulée',
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-      ]),
+      ),
     );
   }
 
