@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import '../Core/Tontine_store.dart';
@@ -15,6 +16,7 @@ import 'admin/Sanctions.dart';
 import'admin/DepensesPage.dart';
 import'admin/BeneficePage.dart';
 import 'admin/AdminsPage.dart';
+import 'admin/AuditPage.dart';
 import 'admin/CaissePage.dart';
 import 'admin/EncaissementPage.dart';
 // ============================================================
@@ -42,6 +44,9 @@ class TontineAdminApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: 'J-solution',
         theme: AppTheme.light,
+        locale: const Locale('fr', 'FR'),
+        supportedLocales: const [Locale('fr', 'FR'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         initialRoute: '/login',
         routes: {
           '/login': (_) => const LoginPage(),
@@ -167,6 +172,12 @@ class AdminMoreMenu extends StatelessWidget {
                     title: 'Administrateurs',
                     subtitle: 'Comptes, rôles et accès',
                     onTap: () => _ouvrir(context, const AdminsPage())),
+                ActionTile(
+                    icon: Icons.fact_check_rounded,
+                    color: AppColors.navyLight,
+                    title: "Journal d'audit",
+                    subtitle: 'Qui a fait quoi, et quand',
+                    onTap: () => _ouvrir(context, const AuditPage())),
               ]),
               const SectionLabel('Opérations'),
               TileGroup(children: [

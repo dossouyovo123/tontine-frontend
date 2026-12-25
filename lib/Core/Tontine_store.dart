@@ -230,6 +230,18 @@ class ApiService {
 
   Future<void> reactiverAdmin(int id) async => req('POST', '/admins/$id/reactiver');
 
+  // ── Journal d'audit (principal) ──────────────────────────
+  Future<Map<String, dynamic>> getAudit({int page = 1, int? adminId, String? type, String? du, String? au}) async {
+    final q = <String, String>{
+      'page': '$page',
+      if (adminId != null) 'admin_id': '$adminId',
+      if (type != null) 'type': type,
+      if (du != null) 'du': du,
+      if (au != null) 'au': au,
+    };
+    return (await req('GET', '/audit?${Uri(queryParameters: q).query}')) as Map<String, dynamic>;
+  }
+
   // ── Caisse du jour (date au format AAAA-MM-JJ) ───────────
   Future<Map<String, dynamic>> getCaisse(String date) async =>
       (await req('GET', '/caisse?date=$date')) as Map<String, dynamic>;
