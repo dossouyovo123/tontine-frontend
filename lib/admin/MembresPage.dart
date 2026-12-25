@@ -1531,14 +1531,22 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
   final TabBar tabBar;
   _TabsHeader(this.tabBar);
 
-  @override
-  double get minExtent => tabBar.preferredSize.height;
-  @override
-  double get maxExtent => tabBar.preferredSize.height;
+  // Hauteur fixe un peu au-dessus de celle du TabBar (indicateur + filet) pour éviter tout écart.
+  static const _hauteur = 52.0;
 
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      ColoredBox(color: AppColors.background, child: tabBar);
+  double get minExtent => _hauteur;
+  @override
+  double get maxExtent => _hauteur;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => SizedBox(
+        height: _hauteur,
+        child: ColoredBox(
+          color: AppColors.background,
+          child: Align(alignment: Alignment.bottomLeft, child: tabBar),
+        ),
+      );
 
   @override
   bool shouldRebuild(_TabsHeader oldDelegate) => oldDelegate.tabBar != tabBar;
