@@ -349,15 +349,16 @@ class ApiService {
   }
 
   // ── Cotisations ───────────────────────────────────────────
+  // L'année vient du téléphone, comme la semaine : le serveur ne doit pas deviner l'autre.
   Future<Map<String, dynamic>> getCotisationsSemaine([int? semaine]) async =>
-      (await req('GET', semaine != null ? '/cotisations/semaine/$semaine' : '/cotisations/semaine'))
-      as Map<String, dynamic>;
+      (await req('GET', '${semaine != null ? '/cotisations/semaine/$semaine' : '/cotisations/semaine'}'
+          '?annee=${DateTime.now().year}')) as Map<String, dynamic>;
 
   /// Sans [montant], le serveur encaisse le reste dû de la semaine.
   Future<Map<String, dynamic>> encaisser({required int membreId, required int numSemaine, int? annee, int? montant}) async =>
       (await req('POST', '/cotisations/encaisser', body: {
         'membre_id': membreId, 'num_semaine': numSemaine,
-        if (annee != null) 'annee': annee,
+        'annee': annee ?? DateTime.now().year,
         if (montant != null) 'montant': montant,
       })) as Map<String, dynamic>;
 
