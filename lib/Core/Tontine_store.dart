@@ -571,20 +571,30 @@ class TontineStore extends ChangeNotifier {
   bool estPartiel(int membreId, int semaine) => statutSemaine(membreId, semaine) == 'partiel';
 
   /// Applique la réponse du serveur après un versement ou une annulation : statut et totaux du membre.
+  /// Applique la réponse d'un encaissement ou d'une annulation. Un versement libre peut toucher
+  /// plusieurs semaines : la réponse les liste dans 'repartition'.
   void appliquerVersement(int membreId, int semaine, Map<String, dynamic> res) {
-    final statut = res['statut'] as String? ?? 'paye';
-    cotisationsParMembre.putIfAbsent(membreId, () => {})[semaine] = statut;
-    if (statut == 'partiel') {
-      versesPartiels.putIfAbsent(membreId, () => {})[semaine] = res['montant'] as int? ?? 0;
-    } else {
-      versesPartiels[membreId]?.remove(semaine);
+    final morceaux = (res['repartition'] as List?)?.cast<Map<String, dynamic>>() ??
+        [{...res, 'num_semaine': semaine}];
+    for (final p in morceaux) {
+      final s = p['num_semaine'] as int? ?? semaine;
+      final statut = p['statut'] as String? ?? 'paye';
+      final id = p['id'] as int?;
+      if (id != null) saveCotisationId(membreId, s, id);
+      cotisationsParMembre.putIfAbsent(membreId, () => {})[s] = statut;
+      if (statut == 'partiel') {
+        versesPartiels.putIfAbsent(membreId, () => {})[s] = p['montant'] as int? ?? 0;
+      } else {
+        versesPartiels[membreId]?.remove(s);
+      }
+      if (statut == 'paye') {
+        cotisationsSemaines.putIfAbsent(membreId, () => {}).add(s);
+      } else {
+        cotisationsSemaines[membreId]?.remove(s);
+        encaissements[membreId]?.remove(s);
+      }
     }
-    if (statut == 'paye') {
-      cotisationsSemaines.putIfAbsent(membreId, () => {}).add(semaine);
-    } else {
-      cotisationsSemaines[membreId]?.remove(semaine);
-      encaissements[membreId]?.remove(semaine);
-    }
+    _recalculerAvance(membreId, semaine);
     final infos = res['membre'] as Map<String, dynamic>?;
     if (infos != null) {
       for (final m in membres.where((e) => e.id == membreId)) {
@@ -595,6 +605,22 @@ class TontineStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Dernière semaine payée d'avance d'affilée après la semaine affichée (null si aucune).
+  Map<int, int> avances = {};
+  int? avanceJusquA(int membreId) => avances[membreId];
+
+  void _recalculerAvance(int membreId, int semaine) {
+    var s = semaine;
+    while (cotisationsParMembre[membreId]?[s + 1] == 'paye') {
+      s++;
+    }
+    if (s > semaine) {
+      avances[membreId] = s;
+    } else {
+      avances.remove(membreId);
+    }
+  }
+
   void reset() {
     membres               = [];
     tontines              = []; // ← NOUVEAU
@@ -603,6 +629,7 @@ class TontineStore extends ChangeNotifier {
     cotisationsSemaines   = {};
     encaissements         = {};
     versesPartiels        = {};
+    avances               = {};
     isLoading             = false;
     errorMsg              = null;
     notifyListeners();
@@ -718,6 +745,13 @@ class TontineStore extends ChangeNotifier {
           partiels[s] = item['montant_paye'] as int? ?? 0;
         } else {
           partiels.remove(s);
+        }
+
+        final avance = item['avance_jusqu_a'] as int?;
+        if (avance != null) {
+          avances[mid] = avance;
+        } else {
+          avances.remove(mid);
         }
 
         final par = item['encaisse_par'] as String?;

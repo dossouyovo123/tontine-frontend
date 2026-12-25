@@ -94,14 +94,12 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       final id = res['id'] as int?;
       if (id != null) _store.saveCotisationId(m.id, sem, id);
       _store.appliquerVersement(m.id, sem, res);
-      final reste = res['reste'] as int? ?? 0;
       final prelevement = (res['prelevement'] as Map?)?['montant'] as int?;
+      final semAnnulable = res['num_semaine'] as int? ?? sem;
       _snackAnnulable(
-          (reste > 0
-                  ? '${m.nom} · ${_fmt.format(verse)} F versés · reste ${_fmt.format(reste)} F'
-                  : '${m.nom} · ${_fmt.format(verse)} F encaissés') +
+          _resumeVersement(m, res, montant ?? verse) +
               (prelevement != null ? ' · prélèvement de ${_fmt.format(prelevement)} F' : ''),
-          () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
+          () => _annuler(m, semAnnulable, motif: 'Annulation immédiate après saisie'));
     } on ApiException catch (e) {
       if (e.statusCode == 409) {
         // Un autre admin a été plus rapide : on recharge pour afficher qui et quand.
@@ -139,6 +137,28 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
+  /// Résume où est allé l'argent : retards, semaine choisie, avance.
+  String _resumeVersement(Membre m, Map<String, dynamic> res, int verse) {
+    final morceaux = (res['repartition'] as List?)?.cast<Map<String, dynamic>>() ?? [res];
+    final total = res['verse'] as int? ?? verse;
+    if (morceaux.length <= 1) {
+      final reste = res['reste'] as int? ?? 0;
+      final s = res['num_semaine'] as int? ?? _sem;
+      final retard = s < _sem ? ' · retard S$s' : '';
+      return reste > 0
+          ? '${m.nom} · ${_fmt.format(total)} F versés$retard · reste ${_fmt.format(reste)} F'
+          : '${m.nom} · ${_fmt.format(total)} F encaissés$retard';
+    }
+    final payees = [for (final p in morceaux) if (p['statut'] == 'paye') 'S${p['num_semaine']}'];
+    final partiel = morceaux.where((p) => p['statut'] == 'partiel').firstOrNull;
+    return [
+      '${m.nom} · ${_fmt.format(total)} F',
+      if (payees.isNotEmpty) '${payees.join(', ')} payée${payees.length > 1 ? 's' : ''}',
+      if (partiel != null)
+        'S${partiel['num_semaine']} : ${_fmt.format(partiel['montant'] ?? 0)} / ${_fmt.format(m.montantCotisation)} F',
+    ].join(' · ');
+  }
+
   Future<void> _choixMontant(Membre m) async {
     final reste = m.montantCotisation - _store.montantPartiel(m.id, _sem);
     final choix = await showFormSheet<String>(
@@ -157,7 +177,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
           icon: Icons.timelapse_rounded,
           color: AppColors.warning,
           title: 'Autre montant',
-          subtitle: 'Le membre verse moins que sa mise',
+          subtitle: 'Moins que la mise, ou plus pour payer d\'avance',
           onTap: () => Navigator.pop(ctx, 'partiel'),
         ),
       ]),
@@ -172,13 +192,13 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       context: context,
       title: 'Autre montant',
       subtitle: '${m.nom} · reste à payer ${_fmt.format(reste)} F sur ${_fmt.format(m.montantCotisation)} F',
-      builder: (_) => _MontantForm(reste: reste, fmt: _fmt),
+      builder: (_) => _MontantForm(reste: reste, mise: m.montantCotisation, fmt: _fmt),
     );
     if (montant != null) await _encaisser(m, montant: montant);
   }
 
   Future<void> _confirmerAnnulation(Membre m) async {
-    final texte = '${m.nom} · semaine $_sem. La semaine repassera en « à encaisser ».';
+    final texte = '${m.nom} · semaine $_sem. Tout le versement est annulé, avec les semaines qu\'il a couvertes.';
     if (ApiService().estPrincipal) {
       final motif = await showMotifDialog(context,
           title: 'Annuler le paiement', message: texte, confirmLabel: 'Annuler le paiement', danger: true);
@@ -446,7 +466,12 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     final partiel = _store.estPartiel(m.id, _sem);
     final verse   = _store.montantPartiel(m.id, _sem);
     final enCours = _enCours.contains(m.id);
-    final auteur  = paye ? _store.encaissePar(m.id, _sem) : null;
+    final avance  = paye ? _store.avanceJusquA(m.id) : null;
+    final auteur  = paye
+        ? [_store.encaissePar(m.id, _sem) ?? '', if (avance != null) 'avance jusqu\'à S$avance']
+            .where((e) => e.isNotEmpty)
+            .join(' · ')
+        : null;
     final details = [
       '${_fmt.format(m.montantCotisation)} F',
       if (m.telephone.isNotEmpty) m.telephone,
@@ -479,12 +504,12 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
                           color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w600)),
                 ),
               ])
-            else if (auteur != null)
+            else if (auteur != null && auteur.isNotEmpty)
               Row(children: [
                 const Icon(Icons.verified_rounded, size: 13, color: AppColors.success),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text('Encaissé par $auteur',
+                  child: Text(auteur.startsWith('avance') ? 'Payé · $auteur' : 'Encaissé par $auteur',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -589,11 +614,12 @@ class _TontineChip extends StatelessWidget {
 }
 
 
-/// Saisie d'un montant partiel : raccourcis + champ libre, borné au reste dû.
+/// Saisie d'un montant libre : moins que la mise (partiel) ou plus (avance sur les semaines suivantes).
 class _MontantForm extends StatefulWidget {
   final int reste;
+  final int mise;
   final NumberFormat fmt;
-  const _MontantForm({required this.reste, required this.fmt});
+  const _MontantForm({required this.reste, required this.mise, required this.fmt});
 
   @override
   State<_MontantForm> createState() => _MontantFormState();
@@ -609,19 +635,31 @@ class _MontantFormState extends State<_MontantForm> {
     super.dispose();
   }
 
-  List<int> get _raccourcis {
+  int? get _saisi => int.tryParse(_ctrl.text.replaceAll(RegExp(r'\D'), ''));
+
+  Map<int, String> get _raccourcis {
     final r = widget.reste;
-    return {500, 1000, r ~/ 2, r}.where((v) => v > 0 && v <= r).toList()..sort();
+    final f = widget.fmt.format;
+    return {
+      for (final v in {500, 1000, r ~/ 2}.where((v) => v > 0 && v < r)) v: '${f(v)} F',
+      r: 'Tout (${f(r)} F)',
+      r + widget.mise: '+1 semaine (${f(r + widget.mise)} F)',
+      r + 3 * widget.mise: '+3 semaines (${f(r + 3 * widget.mise)} F)',
+    };
+  }
+
+  String? get _aide {
+    final v = _saisi;
+    if (v == null || v <= 0) return null;
+    if (v < widget.reste) return 'Semaine partielle · reste ${widget.fmt.format(widget.reste - v)} F';
+    if (v == widget.reste) return 'Semaine complète';
+    return '${widget.fmt.format(v - widget.reste)} F d\'avance sur les semaines suivantes';
   }
 
   void _valider() {
-    final v = int.tryParse(_ctrl.text.replaceAll(RegExp(r'\D'), ''));
+    final v = _saisi;
     if (v == null || v <= 0) {
       setState(() => _erreur = 'Saisissez un montant.');
-      return;
-    }
-    if (v > widget.reste) {
-      setState(() => _erreur = 'Le reste à payer est de ${widget.fmt.format(widget.reste)} F.');
       return;
     }
     Navigator.pop(context, v);
@@ -630,11 +668,11 @@ class _MontantFormState extends State<_MontantForm> {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final v in _raccourcis)
+          for (final e in _raccourcis.entries)
             ActionChip(
-              label: Text(v == widget.reste ? 'Tout (${widget.fmt.format(v)} F)' : '${widget.fmt.format(v)} F'),
+              label: Text(e.value),
               onPressed: () => setState(() {
-                _ctrl.text = '$v';
+                _ctrl.text = '${e.key}';
                 _erreur = null;
               }),
             ),
@@ -646,14 +684,13 @@ class _MontantFormState extends State<_MontantForm> {
           keyboardType: TextInputType.number,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _valider(),
-          onChanged: (_) {
-            if (_erreur != null) setState(() => _erreur = null);
-          },
+          onChanged: (_) => setState(() => _erreur = null),
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           decoration: InputDecoration(
             labelText: 'Montant versé',
             suffixText: 'F',
             errorText: _erreur,
+            helperText: _aide,
           ),
         ),
         const SizedBox(height: 20),

@@ -1,0 +1,42 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tontine/Core/Tontine_store.dart';
+
+void main() {
+  test('un versement sur plusieurs semaines met à jour chaque semaine et l\'avance', () {
+    final store = TontineStore()..reset();
+    store.appliquerVersement(7, 6, {
+      'id': 60, 'num_semaine': 6, 'statut': 'paye', 'montant': 10000,
+      'repartition': [
+        {'id': 60, 'num_semaine': 6, 'statut': 'paye', 'montant': 10000},
+        {'id': 70, 'num_semaine': 7, 'statut': 'paye', 'montant': 10000},
+        {'id': 80, 'num_semaine': 8, 'statut': 'partiel', 'montant': 5000},
+      ],
+      'membre': {'semaines_cotisees': 2, 'total_cotise_cfa': 25000},
+    });
+
+    expect(store.cotisationsParMembre[7], {6: 'paye', 7: 'paye', 8: 'partiel'});
+    expect(store.montantPartiel(7, 8), 5000);
+    expect(store.getCotisationId(7, 7), 70);
+    expect(store.avanceJusquA(7), 7);
+  });
+
+  test('l\'annulation d\'un lot remet toutes ses semaines à zéro', () {
+    final store = TontineStore()..reset();
+    store.appliquerVersement(7, 6, {
+      'repartition': [
+        {'id': 60, 'num_semaine': 6, 'statut': 'paye', 'montant': 10000},
+        {'id': 70, 'num_semaine': 7, 'statut': 'paye', 'montant': 10000},
+      ],
+    });
+    store.appliquerVersement(7, 6, {
+      'statut': 'impaye',
+      'repartition': [
+        {'id': 60, 'num_semaine': 6, 'statut': 'impaye', 'montant': 0},
+        {'id': 70, 'num_semaine': 7, 'statut': 'impaye', 'montant': 0},
+      ],
+    });
+
+    expect(store.cotisationsParMembre[7], {6: 'impaye', 7: 'impaye'});
+    expect(store.avanceJusquA(7), isNull);
+  });
+}
