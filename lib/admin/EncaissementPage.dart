@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
@@ -15,14 +17,53 @@ class EncaissementPage extends StatefulWidget {
 
 enum _Filtre { aEncaisser, payes, tous }
 
-class _EncaissementPageState extends State<EncaissementPage> {
+class _EncaissementPageState extends State<EncaissementPage> with WidgetsBindingObserver {
+  // Plusieurs admins encaissent en même temps : on resynchronise souvent pour éviter les doublons.
+  static const _intervalleSync = Duration(seconds: 20);
+
   final _fmt = NumberFormat('#,###', 'fr_FR');
+  Timer? _sync;
   final Set<int> _enCours = {};
   _Filtre _filtre = _Filtre.aEncaisser;
   int? _tontineId;
   String _query = '';
 
   TontineStore get _store => TontineStore();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _store.chargerCotisationsSemaine();
+    _demarrerSync();
+  }
+
+  @override
+  void dispose() {
+    _sync?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _store.chargerCotisationsSemaine();
+      _demarrerSync();
+    } else if (state == AppLifecycleState.paused) {
+      _sync?.cancel();
+    }
+  }
+
+  void _demarrerSync() {
+    _sync?.cancel();
+    _sync = Timer.periodic(_intervalleSync, (_) => _store.chargerCotisationsSemaine());
+  }
+
+  Future<void> _rafraichir() async {
+    await _store.chargerMembres();
+    await _store.chargerCotisationsSemaine();
+  }
   int get _sem => _store.semaineCourante;
 
   List<Membre> get _actifs =>
@@ -56,7 +97,8 @@ class _EncaissementPageState extends State<EncaissementPage> {
           () => _annuler(m, sem, motif: 'Annulation immédiate après saisie'));
     } on ApiException catch (e) {
       if (e.statusCode == 409) {
-        _store.encaisserLocal(m.id, sem);
+        // Un autre admin a été plus rapide : on recharge pour afficher qui et quand.
+        await _store.chargerCotisationsSemaine();
         _snack(e.message);
       } else {
         _snack(e.firstError ?? e.message, error: true);
@@ -174,7 +216,7 @@ class _EncaissementPageState extends State<EncaissementPage> {
                 ],
               ),
               body: RefreshIndicator(
-                onRefresh: _store.chargerMembres,
+                onRefresh: _rafraichir,
                 child: CustomScrollView(slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -301,6 +343,7 @@ class _EncaissementPageState extends State<EncaissementPage> {
   Widget _ligne(Membre m) {
     final paye    = _store.aPayeSemaine(m.id, _sem);
     final enCours = _enCours.contains(m.id);
+    final auteur  = paye ? _store.encaissePar(m.id, _sem) : null;
     final details = [
       '${_fmt.format(m.montantCotisation)} F',
       if (m.telephone.isNotEmpty) m.telephone,
@@ -319,10 +362,23 @@ class _EncaissementPageState extends State<EncaissementPage> {
                 style: const TextStyle(
                     fontWeight: FontWeight.w600, fontSize: 15, color: AppColors.text)),
             const SizedBox(height: 2),
-            Text(details,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            if (auteur != null)
+              Row(children: [
+                const Icon(Icons.verified_rounded, size: 13, color: AppColors.success),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text('Encaissé par $auteur',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: AppColors.success, fontSize: 12, fontWeight: FontWeight.w500)),
+                ),
+              ])
+            else
+              Text(details,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
           ]),
         ),
         const SizedBox(width: 10),

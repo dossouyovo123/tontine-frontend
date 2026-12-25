@@ -515,12 +515,18 @@ class TontineStore extends ChangeNotifier {
 
   Map<int, Set<int>> cotisationsSemaines = {};
 
+  /// membreId -> semaine -> « Koffi · 10:32 » : qui a encaissé, pour l'afficher aux autres admins.
+  Map<int, Map<int, String>> encaissements = {};
+
+  String? encaissePar(int membreId, int semaine) => encaissements[membreId]?[semaine];
+
   void reset() {
     membres               = [];
     tontines              = []; // ← NOUVEAU
     cotisationsParMembre  = {};
     _cotisationIds        = {};
     cotisationsSemaines   = {};
+    encaissements         = {};
     isLoading             = false;
     errorMsg              = null;
     notifyListeners();
@@ -625,9 +631,28 @@ class TontineStore extends ChangeNotifier {
         final statut = item['statut'] as String? ?? 'impaye';
         final cotId  = item['cotisation_id'] as int?;
 
+        final ancien = cotisationsParMembre[mid]?[s];
         cotisationsParMembre.putIfAbsent(mid, () => {});
         cotisationsParMembre[mid]![s] = statut;
         if (cotId != null) saveCotisationId(mid, s, cotId);
+
+        final par = item['encaisse_par'] as String?;
+        final a   = item['encaisse_a'] as String?;
+        final auteurs = encaissements.putIfAbsent(mid, () => {});
+        if (statut == 'paye' && par != null) {
+          auteurs[s] = a != null ? '$par · $a' : par;
+        } else {
+          auteurs.remove(s);
+        }
+
+        // Garde les totaux du membre cohérents quand un autre admin a encaissé ou annulé.
+        if (ancien != null && ancien != statut) {
+          if (statut == 'paye') {
+            encaisserLocal(mid, s);
+          } else if (ancien == 'paye') {
+            annulerLocal(mid, s);
+          }
+        }
       }
       notifyListeners();
     } catch (e) {
