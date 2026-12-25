@@ -739,27 +739,33 @@ Future<String?> showMotifDialog(
   String confirmLabel = 'Valider',
   bool danger = false,
 }) =>
-    showDialog<String>(
+    showModalBottomSheet<String>(
       context: context,
-      builder: (_) => _MotifDialog(
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _MotifSheet(
           title: title, message: message, confirmLabel: confirmLabel, danger: danger),
     );
 
-// Le contrôleur vit avec la fenêtre : le libérer avant la fin de l'animation de fermeture plante.
-class _MotifDialog extends StatefulWidget {
+const _motifsPrets = ['Erreur de membre', 'Mauvais montant', 'Doublon'];
+const _autre = 'Autre…';
+
+// Le contrôleur vit avec le panneau : le libérer avant la fin de l'animation de fermeture plante.
+class _MotifSheet extends StatefulWidget {
   final String title;
   final String? message;
   final String confirmLabel;
   final bool danger;
-  const _MotifDialog(
+  const _MotifSheet(
       {required this.title, this.message, required this.confirmLabel, required this.danger});
 
   @override
-  State<_MotifDialog> createState() => _MotifDialogState();
+  State<_MotifSheet> createState() => _MotifSheetState();
 }
 
-class _MotifDialogState extends State<_MotifDialog> {
+class _MotifSheetState extends State<_MotifSheet> {
   final _ctrl = TextEditingController();
+  String? _choix;
   String? _erreur;
 
   @override
@@ -769,53 +775,105 @@ class _MotifDialogState extends State<_MotifDialog> {
   }
 
   void _valider() {
-    final motif = _ctrl.text.trim();
-    if (motif.length < 3) {
-      setState(() => _erreur = 'Indiquez un motif d\'au moins 3 caractères.');
+    final motif = _choix == _autre ? _ctrl.text.trim() : _choix;
+    if (motif == null || motif.length < 3) {
+      setState(() => _erreur = _choix == null
+          ? 'Choisissez un motif.'
+          : 'Indiquez un motif d\'au moins 3 caractères.');
       return;
     }
     Navigator.pop(context, motif);
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        icon: IconBadge(
-            icon: Icons.edit_note_rounded,
-            color: widget.danger ? AppColors.danger : AppColors.navy,
-            size: 52),
-        title: Text(widget.title),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (widget.message != null) ...[
-            Text(widget.message!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4)),
-            const SizedBox(height: 16),
-          ],
-          TextField(
-            controller: _ctrl,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _valider(),
-            onChanged: (_) {
-              if (_erreur != null) setState(() => _erreur = null);
-            },
-            decoration: InputDecoration(
-              labelText: 'Motif',
-              hintText: 'Ex. : erreur de membre',
-              errorText: _erreur,
+  Widget build(BuildContext context) {
+    final accent = widget.danger ? AppColors.danger : AppColors.navy;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
             ),
           ),
+          const SizedBox(height: 20),
+          Row(children: [
+            IconBadge(icon: Icons.edit_note_rounded, color: accent, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(widget.title,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.text)),
+            ),
+          ]),
+          if (widget.message != null) ...[
+            const SizedBox(height: 10),
+            Text(widget.message!,
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4)),
+          ],
+          const SizedBox(height: 18),
+          const Text('Motif',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final m in [..._motifsPrets, _autre])
+              ChoiceChip(
+                label: Text(m),
+                selected: _choix == m,
+                showCheckmark: false,
+                labelStyle: TextStyle(
+                    color: _choix == m ? Colors.white : AppColors.text, fontWeight: FontWeight.w600),
+                selectedColor: accent,
+                backgroundColor: Colors.white,
+                side: BorderSide(color: _choix == m ? accent : AppColors.border),
+                shape: const StadiumBorder(),
+                onSelected: (_) => setState(() {
+                  _choix = m;
+                  _erreur = null;
+                }),
+              ),
+          ]),
+          if (_choix == _autre) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _ctrl,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _valider(),
+              onChanged: (_) {
+                if (_erreur != null) setState(() => _erreur = null);
+              },
+              decoration: const InputDecoration(hintText: 'Précisez le motif'),
+            ),
+          ],
+          if (_erreur != null) ...[
+            const SizedBox(height: 10),
+            Text(_erreur!, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
+          ],
+          const SizedBox(height: 22),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Retour'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: accent, minimumSize: const Size(0, 50)),
+                onPressed: _valider,
+                child: Text(widget.confirmLabel),
+              ),
+            ),
+          ]),
         ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Retour')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: widget.danger ? AppColors.danger : AppColors.navy,
-                minimumSize: const Size(0, 44)),
-            onPressed: _valider,
-            child: Text(widget.confirmLabel),
-          ),
-        ],
-      );
+      ),
+    );
+  }
 }
