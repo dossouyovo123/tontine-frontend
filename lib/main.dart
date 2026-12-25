@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../Core/Tontine_store.dart';
 import 'package:intl/intl.dart';
 import 'Core/app_theme.dart';
+import 'Core/ui_kit.dart';
 import 'LoginPage.dart';
 import 'ChangePasswordPage.dart';
 import 'admin/DashboardPage.dart';
@@ -69,22 +70,11 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Widget build(BuildContext context) => AppBar(
-    title: Text(title,
-        style: const TextStyle(
-            color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
-    centerTitle: true,
-    backgroundColor: const Color(0xFF12305A),
-    elevation: 0,
-    leading: showBackButton ? const BackButton(color: Colors.white) : null,
-    actions: actions,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(0))),
-    systemOverlayStyle: SystemUiOverlayStyle.light,
-  );
+  Widget build(BuildContext context) =>
+      AppTopBar(title: title, showBack: showBackButton, actions: actions);
 
   @override
-  Size get preferredSize => const Size.fromHeight(65.0);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 4);
 }
 
 // ============================================================
@@ -120,43 +110,46 @@ class _MainNavigationState extends State<MainNavigation> {
       : const [EncaissementPage(), MembresPage(), AdminMoreMenu()];
 
   static const _itemsPrincipal = [
-    BottomNavigationBarItem(icon: Icon(Icons.dashboard_rounded), label: 'Accueil'),
-    BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Membres'),
-    BottomNavigationBarItem(icon: Icon(Icons.monetization_on_rounded), label: 'Encaisser'),
-    BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_rounded), label: 'Distributions'),
-    BottomNavigationBarItem(icon: Icon(Icons.more_horiz_rounded), label: 'Plus'),
+    NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'Accueil'),
+    NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Membres'),
+    NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments_rounded), label: 'Encaisser'),
+    NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded), label: 'Distributions'),
+    NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Plus'),
   ];
 
   static const _itemsSecondaire = [
-    BottomNavigationBarItem(icon: Icon(Icons.monetization_on_rounded), label: 'Encaisser'),
-    BottomNavigationBarItem(icon: Icon(Icons.people_alt_rounded), label: 'Membres'),
-    BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Compte'),
+    NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments_rounded), label: 'Encaisser'),
+    NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Membres'),
+    NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Compte'),
   ];
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: IndexedStack(index: _currentIndex, children: _pages),
-    bottomNavigationBar: Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 20,
-              offset: const Offset(0, -4))
-        ],
+    bottomNavigationBar: DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor:   const Color(0xFF12305A),
-        unselectedItemColor: Colors.grey.shade400,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        selectedLabelStyle:   const TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
-        unselectedLabelStyle: const TextStyle(fontSize: 10),
-        onTap: (i) => setState(() => _currentIndex = i),
-        items: _principal ? _itemsPrincipal : _itemsSecondaire,
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: AppColors.navy.withValues(alpha: 0.08),
+          indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          height: 68,
+          iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+              size: 24,
+              color: s.contains(WidgetState.selected) ? AppColors.navy : AppColors.textMuted)),
+          labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+              fontSize: 11,
+              fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+              color: s.contains(WidgetState.selected) ? AppColors.navy : AppColors.textMuted)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (i) => setState(() => _currentIndex = i),
+          destinations: _principal ? _itemsPrincipal : _itemsSecondaire,
+        ),
       ),
     ),
   );
@@ -168,244 +161,171 @@ class _MainNavigationState extends State<MainNavigation> {
 
 class AdminMoreMenu extends StatelessWidget {
   const AdminMoreMenu({super.key});
-  static const Color _primary = Color(0xFF12305A);
+
+  void _ouvrir(BuildContext context, Widget page) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
   @override
   Widget build(BuildContext context) {
+    final principal = ApiService().estPrincipal;
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F8),
-      appBar: const CustomAppBar(title: 'Menu Administrateur'),
-      body: Column(children: [
-        _buildProfileHeader(),
-        Expanded(
-          child: ListView(padding: const EdgeInsets.all(20), children: [
-            if (ApiService().estPrincipal) ...[
-            const _SectionLabel('GESTION'),
-            _buildMenuTile(context,
-                Icons.point_of_sale_rounded,
-                const Color(0xFF1F7A4D),
-                [const Color(0xFF16583A), const Color(0xFF2E8B57)],
-                'Caisse du jour',
-                'Encaissements par administrateur',
-                const CaissePage()),
-            _buildMenuTile(context,
-                Icons.manage_accounts_rounded,
-                const Color(0xFF12305A),
-                [const Color(0xFF0B1E3D), const Color(0xFF1E4A85)],
-                'Administrateurs',
-                'Créer et désactiver les comptes',
-                const AdminsPage()),
-            _buildMenuTile(context,
-                Icons.gavel_rounded,
-                Colors.blueGrey,
-                [Colors.blueGrey.shade600, Colors.blueGrey.shade400],
-                'Gestion des Sanctions',
-                'Appliquer une nouvelle amende',
-                const SanctionsPage()),
-
-            _buildMenuTile(context,
-                Icons.receipt_long_rounded,
-                const Color(0xFFB42318),
-                [const Color(0xFFB42318), const Color(0xFFEF5350)],
-                'Gestion des Dépenses',
-                'Enregistrer et suivre les dépenses',
-                const DepensesGestionPage()),
-
-            const SizedBox(height: 16),
-            const _SectionLabel('HISTORIQUES'),
-            _buildMenuTile(context,
-                Icons.stars_rounded,
-                const Color(0xFFB7791F),
-                [const Color(0xFFB7791F), const Color(0xFFC9A24B)],
-                'Bénéfice Complet',
-                'Prélèvements après 52 semaines',
-                const BeneficePage()),
-            _buildMenuTile(context,
-                Icons.history_rounded,
-                Colors.orange.shade700,
-                [Colors.orange.shade700, Colors.orange.shade400],
-                'Historique Distributions',
-                'Voir et télécharger tous les reçus',
-                const HistoriqueDistributionsPage()),
-            _buildMenuTile(context,
-                Icons.assignment_late_rounded,
-                Colors.red.shade600,
-                [Colors.red.shade700, Colors.red.shade400],
-                'Historique Sanctions',
-                'Suivi des amendes et impayés',
-                const HistoriqueSanctionsPage()),
-            // ← NOUVEAU
-            _buildMenuTile(context,
-                Icons.receipt_long_rounded,
-                const Color(0xFFB42318),
-                [Colors.red.shade800, Colors.red.shade600],
-                'Historique Dépenses',
-                'Toutes les dépenses enregistrées',
-                const HistoriqueDepensesPage()),
-
-            const SizedBox(height: 16),
+      body: ListView(padding: EdgeInsets.zero, children: [
+        _ProfileHeader(principal: principal),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (principal) ...[
+              const SectionLabel('Pilotage'),
+              TileGroup(children: [
+                ActionTile(
+                    icon: Icons.point_of_sale_rounded,
+                    color: AppColors.success,
+                    title: 'Caisse du jour',
+                    subtitle: 'Encaissements par administrateur',
+                    onTap: () => _ouvrir(context, const CaissePage())),
+                ActionTile(
+                    icon: Icons.manage_accounts_rounded,
+                    title: 'Administrateurs',
+                    subtitle: 'Comptes, rôles et accès',
+                    onTap: () => _ouvrir(context, const AdminsPage())),
+              ]),
+              const SectionLabel('Opérations'),
+              TileGroup(children: [
+                ActionTile(
+                    icon: Icons.gavel_rounded,
+                    color: const Color(0xFF5B3E8A),
+                    title: 'Sanctions',
+                    subtitle: 'Appliquer une amende',
+                    onTap: () => _ouvrir(context, const SanctionsPage())),
+                ActionTile(
+                    icon: Icons.receipt_long_rounded,
+                    color: AppColors.danger,
+                    title: 'Dépenses',
+                    subtitle: 'Enregistrer et suivre les dépenses',
+                    onTap: () => _ouvrir(context, const DepensesGestionPage())),
+                ActionTile(
+                    icon: Icons.workspace_premium_rounded,
+                    color: AppColors.warning,
+                    title: 'Bénéfices',
+                    subtitle: 'Prélèvements par cycle',
+                    onTap: () => _ouvrir(context, const BeneficePage())),
+              ]),
+              const SectionLabel('Historiques'),
+              TileGroup(children: [
+                ActionTile(
+                    icon: Icons.account_balance_wallet_rounded,
+                    color: AppColors.navyLight,
+                    title: 'Distributions',
+                    subtitle: 'Reçus et montants versés',
+                    onTap: () => _ouvrir(context, const HistoriqueDistributionsPage())),
+                ActionTile(
+                    icon: Icons.assignment_late_rounded,
+                    color: const Color(0xFF5B3E8A),
+                    title: 'Sanctions',
+                    subtitle: 'Amendes payées et impayées',
+                    onTap: () => _ouvrir(context, const HistoriqueSanctionsPage())),
+                ActionTile(
+                    icon: Icons.receipt_rounded,
+                    color: AppColors.danger,
+                    title: 'Dépenses',
+                    subtitle: 'Toutes les dépenses enregistrées',
+                    onTap: () => _ouvrir(context, const HistoriqueDepensesPage())),
+              ]),
             ],
-            const _SectionLabel('MON COMPTE'),
-            if (!ApiService().estPrincipal)
-              _buildMenuTile(context,
-                  Icons.point_of_sale_rounded,
-                  const Color(0xFF1F7A4D),
-                  [const Color(0xFF16583A), const Color(0xFF2E8B57)],
-                  'Ma caisse du jour',
-                  'Total de mes encaissements',
-                  const CaissePage()),
-            _buildMenuTile(context,
-                Icons.admin_panel_settings_rounded,
-                const Color(0xFF12305A),
-                [const Color(0xFF0B1E3D), const Color(0xFF1E4A85)],
-                'Profil Administrateur',
-                'Informations personnelles et sécurité',
-                const ProfilAdminPage()),
-
-            const SizedBox(height: 20),
-            _buildLogoutButton(context),
+            const SectionLabel('Mon compte'),
+            TileGroup(children: [
+              if (!principal)
+                ActionTile(
+                    icon: Icons.point_of_sale_rounded,
+                    color: AppColors.success,
+                    title: 'Ma caisse du jour',
+                    subtitle: 'Total de mes encaissements',
+                    onTap: () => _ouvrir(context, const CaissePage())),
+              ActionTile(
+                  icon: Icons.badge_rounded,
+                  title: 'Profil',
+                  subtitle: 'Informations personnelles et sécurité',
+                  onTap: () => _ouvrir(context, const ProfilAdminPage())),
+              ActionTile(
+                  icon: Icons.logout_rounded,
+                  color: AppColors.danger,
+                  title: 'Se déconnecter',
+                  trailing: const SizedBox(),
+                  onTap: () => _deconnecter(context)),
+            ]),
+            const SizedBox(height: 24),
+            const Center(
+              child: Text('J-solution · V2',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted, letterSpacing: 0.6)),
+            ),
           ]),
         ),
       ]),
     );
   }
 
-  Widget _buildProfileHeader() => Container(
-    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+  Future<void> _deconnecter(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Se déconnecter ?'),
+        content: const Text('Vous devrez saisir à nouveau vos identifiants.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Se déconnecter'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    // Ordre imposé : révocation du token, reset du store, puis navigation.
+    await ApiService().logout();
+    TontineStore().reset();
+    if (context.mounted) {
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    }
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  final bool principal;
+  const _ProfileHeader({required this.principal});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 20, 20, 24),
     decoration: const BoxDecoration(
       gradient: LinearGradient(
-          colors: [Color(0xFF0B1E3D), Color(0xFF12305A), Color(0xFF1E4A85)],
-          begin: Alignment.topLeft, end: Alignment.bottomRight),
-      borderRadius: BorderRadius.only(
-          bottomLeft:  Radius.circular(28),
-          bottomRight: Radius.circular(28)),
+        colors: [AppColors.navyDark, AppColors.navy],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
     ),
     child: Row(children: [
       Container(
-        padding: const EdgeInsets.all(3),
+        width: 52, height: 52,
         decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
-        child: const CircleAvatar(
-          radius: 32, backgroundColor: Colors.white24,
-          child: Icon(Icons.admin_panel_settings_rounded,
-              size: 38, color: Colors.white),
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.gold, width: 1.5),
         ),
+        child: const Icon(Icons.person_rounded, color: Colors.white, size: 28),
       ),
-      const SizedBox(width: 16),
-      const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Session Admin',
-            style: TextStyle(color: Colors.white, fontSize: 18,
-                fontWeight: FontWeight.bold)),
-        SizedBox(height: 2),
-        Text('Gestion de la tontine',
-            style: TextStyle(color: Colors.white70, fontSize: 12)),
-      ]),
-    ]),
-  );
-
-  Widget _buildMenuTile(BuildContext context, IconData icon, Color color,
-      List<Color> gradient, String title, String subtitle, Widget destination) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(
-              color: color.withOpacity(0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 4))]),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: Container(
-          width: 46, height: 46,
-          decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  colors: gradient,
-                  begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: Colors.white, size: 22),
-        ),
-        title: Text(title,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        subtitle: Text(subtitle,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
-        trailing: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-              color: color.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(8)),
-          child: Icon(Icons.chevron_right_rounded, color: color, size: 20),
-        ),
-        onTap: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => destination)),
-      ),
-    );
-  }
-
-  Widget _buildLogoutButton(BuildContext context) => Container(
-    decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.red.shade100)),
-    child: ListTile(
-      leading: Icon(Icons.logout_rounded, color: Colors.red.shade600, size: 26),
-      title: Text('Déconnexion',
-          style: TextStyle(
-              color: Colors.red.shade600, fontWeight: FontWeight.bold)),
-      subtitle: Text('Quitter la session admin',
-          style: TextStyle(color: Colors.red.shade300, fontSize: 11)),
-      onTap: () async {
-        // ── Confirmation avant déconnexion ────────────────
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(children: [
-              Icon(Icons.logout_rounded, color: Colors.red.shade600),
-              const SizedBox(width: 10),
-              Text('Déconnexion',
-                  style: TextStyle(
-                      color: Colors.red.shade600, fontWeight: FontWeight.bold)),
-            ]),
-            content: const Text(
-              'Voulez-vous vraiment quitter la session admin ?\n\n'
-                  'Vous devrez vous reconnecter pour accéder à l\'application.',
-              style: TextStyle(fontSize: 14, height: 1.5),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('ANNULER'),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade600,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10))),
-                onPressed: () => Navigator.pop(context, true),
-                icon: const Icon(Icons.logout_rounded,
-                    color: Colors.white, size: 16),
-                label: const Text('SE DÉCONNECTER',
-                    style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold)),
-              ),
-            ],
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Espace administrateur',
+              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          StatusPill(
+            label: principal ? 'Administrateur principal' : 'Administrateur',
+            color: AppColors.gold,
+            icon: principal ? Icons.workspace_premium_rounded : Icons.verified_user_rounded,
           ),
-        );
-
-        if (ok != true) return;
-
-        // ✅ ORDRE CRITIQUE du logout :
-        // 1. Appel API logout (révoque le token côté serveur)
-        await ApiService().logout();
-        // 2. Reset du store
-        TontineStore().reset();
-        // 3. Navigation → login
-        if (context.mounted) {
-          Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
-        }
-      },
-    ),
+        ]),
+      ),
+    ]),
   );
 }
 
@@ -1094,21 +1014,4 @@ class _ProfilAdminPageState extends State<ProfilAdminPage> {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         ),
       );
-}
-
-// ============================================================
-// SECTION LABEL
-// ============================================================
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
-    child: Text(text, style: TextStyle(
-        fontSize: 11, fontWeight: FontWeight.bold,
-        color: Colors.grey.shade500, letterSpacing: 1.3)),
-  );
 }
