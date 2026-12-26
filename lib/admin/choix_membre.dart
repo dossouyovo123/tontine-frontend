@@ -16,10 +16,10 @@ String _normaliser(String s) {
   return b.toString();
 }
 
-/// Membres pouvant recevoir une distribution : actifs, non abandonnés, triés par nom.
+/// Membres actifs (non abandonnés), triés par nom : seuls concernés par une distribution ou une sanction.
 /// Chaque mot cherché doit apparaître dans le nom (sans accents, dans n'importe quel ordre)
 /// ou être le début du n° de registre ; un n° de registre exact passe en premier.
-List<Membre> rechercherBeneficiaires(Iterable<Membre> membres, String requete) {
+List<Membre> rechercherMembresActifs(Iterable<Membre> membres, String requete) {
   final mots = _normaliser(requete).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
   final trouves = membres.where((m) => m.isActive && !m.aAbandonne).where((m) {
     final nom = _normaliser(m.nom), registre = '${m.numRegistre}';
@@ -31,30 +31,32 @@ List<Membre> rechercherBeneficiaires(Iterable<Membre> membres, String requete) {
   return trouves;
 }
 
-/// Écran plein de choix du bénéficiaire ; null si on revient en arrière.
-Future<Membre?> choisirBeneficiaire(BuildContext context, {Iterable<Membre> Function()? membres}) =>
+/// Écran plein de choix d'un membre actif ; null si on revient en arrière.
+Future<Membre?> choisirMembre(BuildContext context, {required String titre, Iterable<Membre> Function()? membres}) =>
     Navigator.push<Membre>(
-        context, MaterialPageRoute(builder: (_) => _ChoixBeneficiaire(membres ?? () => TontineStore().membres)));
+        context,
+        MaterialPageRoute(builder: (_) => _ChoixMembre(titre: titre, membres: membres ?? () => TontineStore().membres)));
 
-class _ChoixBeneficiaire extends StatefulWidget {
+class _ChoixMembre extends StatefulWidget {
+  final String titre;
   final Iterable<Membre> Function() membres;
-  const _ChoixBeneficiaire(this.membres);
+  const _ChoixMembre({required this.titre, required this.membres});
 
   @override
-  State<_ChoixBeneficiaire> createState() => _ChoixBeneficiaireState();
+  State<_ChoixMembre> createState() => _ChoixMembreState();
 }
 
-class _ChoixBeneficiaireState extends State<_ChoixBeneficiaire> {
+class _ChoixMembreState extends State<_ChoixMembre> {
   static final _fmt = NumberFormat('#,###', 'fr_FR');
   String _requete = '';
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: const AppTopBar(title: 'Choisir le bénéficiaire', subtitle: 'Membres actifs uniquement'),
+        appBar: AppTopBar(title: widget.titre, subtitle: 'Membres actifs uniquement'),
         body: ListenableBuilder(
           listenable: TontineStore(),
           builder: (context, _) {
-            final liste = rechercherBeneficiaires(widget.membres(), _requete);
+            final liste = rechercherMembresActifs(widget.membres(), _requete);
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

@@ -4,6 +4,7 @@ import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
 import '../main.dart' show HistoriqueSanctionsPage;
+import 'choix_membre.dart';
 
 class SanctionsPage extends StatefulWidget {
   const SanctionsPage({super.key});
@@ -148,12 +149,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
 
   Future<void> _showMemberPicker() async {
     FocusScope.of(context).unfocus();
-    final m = await showModalBottomSheet<Membre>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _MembrePickerSheet(),
-    );
+    final m = await choisirMembre(context, titre: 'Membre à sanctionner');
     if (m != null) setState(() => _selectedMembre = m);
   }
 
@@ -410,98 +406,6 @@ class _SanctionRow extends StatelessWidget {
   }
 }
 
-/// Feuille de choix d'un membre actif, avec recherche par nom ou registre.
-class _MembrePickerSheet extends StatefulWidget {
-  const _MembrePickerSheet();
-
-  @override
-  State<_MembrePickerSheet> createState() => _MembrePickerSheetState();
-}
-
-class _MembrePickerSheetState extends State<_MembrePickerSheet> {
-  String _filter = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final store = TontineStore();
-    final filtered = store.membres
-        .where((m) => m.isActive && !m.aAbandonne)
-        .where((m) =>
-            m.nom.toLowerCase().contains(_filter.toLowerCase()) ||
-            m.numRegistre.toString().contains(_filter))
-        .toList();
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.7,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const SizedBox(height: 12),
-          Center(
-            child: Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, 16),
-            child: Text('Sanctionner un membre',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.text)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              autofocus: true,
-              onChanged: (v) => setState(() => _filter = v),
-              decoration: const InputDecoration(
-                hintText: 'Nom ou n° de registre',
-                prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted),
-                contentPadding: EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: store.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : filtered.isEmpty
-                    ? const EmptyState(icon: Icons.search_off_rounded, title: 'Aucun membre trouvé')
-                    : ListView.separated(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(indent: 76),
-                        itemBuilder: (_, i) {
-                          final m = filtered[i];
-                          return InkWell(
-                            onTap: () => Navigator.pop(context, m),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                              child: Row(children: [
-                                InitialsAvatar(name: m.nom, size: 42),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(m.nom,
-                                        style: const TextStyle(
-                                            fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
-                                    const SizedBox(height: 2),
-                                    Text('N° ${m.numRegistre} · ${m.profession}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                                  ]),
-                                ),
-                              ]),
-                            ),
-                          );
-                        },
-                      ),
-          ),
-        ]),
-      ),
-    );
-  }
-}
 
 /// Ligne libellé / valeur d'un récapitulatif de confirmation.
 class _DetailRow extends StatelessWidget {

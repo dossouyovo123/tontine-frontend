@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:tontine/Core/Tontine_store.dart';
 import 'package:tontine/Core/app_theme.dart';
-import 'package:tontine/admin/choix_beneficiaire.dart';
+import 'package:tontine/admin/Sanctions.dart';
+import 'package:tontine/admin/choix_membre.dart';
 
 Membre _m(int n, String nom, {bool actif = true, bool abandon = false}) => Membre(
     id: n, numRegistre: n, nom: nom, telephone: '97', profession: 'Commerçant',
@@ -16,7 +18,7 @@ final _membres = [
   _m(1, 'Éric Zinsou'),
 ];
 
-List<String> _noms(String requete) => [for (final m in rechercherBeneficiaires(_membres, requete)) m.nom];
+List<String> _noms(String requete) => [for (final m in rechercherMembresActifs(_membres, requete)) m.nom];
 
 void main() {
   test('sans recherche : les membres actifs, par ordre alphabétique', () {
@@ -46,7 +48,7 @@ void main() {
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(
-            onPressed: () async => choisi = await choisirBeneficiaire(context, membres: () => _membres),
+            onPressed: () async => choisi = await choisirMembre(context, titre: 'Choisir le bénéficiaire', membres: () => _membres),
             child: const Text('ouvrir'),
           ),
         ),
@@ -66,5 +68,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(choisi?.id, 12);
+  });
+
+  testWidgets('la page Sanctions ouvre le même écran de choix', (tester) async {
+    await initializeDateFormatting('fr_FR', null);
+    ApiService().role = 'principal';
+    TontineStore().membres = _membres;
+    addTearDown(() {
+      ApiService().role = 'secondaire';
+      TontineStore().membres = [];
+    });
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const SanctionsPage()));
+    await tester.pump();
+
+    await tester.tap(find.text('Choisir le membre'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Membre à sanctionner'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'blaise');
+    await tester.pump();
+    await tester.tap(find.text('Blaïse Agossou'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Blaïse Agossou'), findsOneWidget, reason: 'le membre choisi s\'affiche dans le formulaire');
   });
 }

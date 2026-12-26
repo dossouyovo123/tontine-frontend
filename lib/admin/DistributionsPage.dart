@@ -8,7 +8,7 @@ import '../Core/ui_kit.dart';
 import 'RecuDistribution.dart';
 import 'Soldes.dart';
 import '../main.dart' show HistoriqueDistributionsPage;
-import 'choix_beneficiaire.dart';
+import 'choix_membre.dart';
 
 /// Onglet Distributions : saisie d'une remise et historique des versements.
 class DistributionsPage extends StatefulWidget {
@@ -236,7 +236,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
 
   Future<void> _showMemberPicker() async {
     FocusScope.of(context).unfocus();
-    final m = await choisirBeneficiaire(context);
+    final m = await choisirMembre(context, titre: 'Choisir le bénéficiaire');
     if (m != null) setState(() => _selectedMembre = m);
   }
 
