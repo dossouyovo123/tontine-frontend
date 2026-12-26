@@ -513,6 +513,19 @@ class EmptyState extends StatelessWidget {
       );
 }
 
+/// Ferme le clavier à chaque changement d'écran : sinon, au retour, Flutter rend le curseur
+/// au champ qui l'avait et le clavier remonte de lui-même.
+class FermeClavierObserver extends NavigatorObserver {
+  void _fermer() => FocusManager.instance.primaryFocus?.unfocus();
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _fermer();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fermer());
+}
+
 /// Champ de recherche arrondi, avec un bouton pour l'effacer.
 class AppSearchField extends StatefulWidget {
   final String hint;

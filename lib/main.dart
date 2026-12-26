@@ -48,6 +48,7 @@ class TontineAdminApp extends StatelessWidget {
         locale: const Locale('fr', 'FR'),
         supportedLocales: const [Locale('fr', 'FR'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        navigatorObservers: [FermeClavierObserver()],
         initialRoute: '/login',
         routes: {
           '/login': (_) => const LoginPage(),
