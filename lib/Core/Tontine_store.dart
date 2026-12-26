@@ -413,6 +413,9 @@ class ApiService {
     required String temoin2Nom,
     required String temoin2Npi,
     required String temoin2Signature,
+    required String cipMembre,
+    required String cipTemoin,
+    required String cipTemoin2,
     String? note,
   }) async =>
       (await req('POST', '/distributions', body: {
@@ -420,6 +423,7 @@ class ApiService {
         'signature': signature, 'membre_npi': membreNpi,
         'temoin_nom': temoinNom, 'temoin_npi': temoinNpi, 'temoin_signature': temoinSignature,
         'temoin2_nom': temoin2Nom, 'temoin2_npi': temoin2Npi, 'temoin2_signature': temoin2Signature,
+        'cip_membre': cipMembre, 'cip_temoin': cipTemoin, 'cip_temoin2': cipTemoin2,
         if (note != null) 'note': note,
       })) as Map<String, dynamic>;
 

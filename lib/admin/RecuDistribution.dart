@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
+import '../Core/carte_cip.dart';
 import '../Core/signature_pad.dart';
 import '../Core/ui_kit.dart';
 
@@ -14,6 +16,8 @@ import '../Core/ui_kit.dart';
 String phraseRecu(String nom) =>
     'Je soussigné $nom, reconnait avoir ramassé en tranche. '
     'Je m\'engage à respecter les articles 14 et 15 du règlement de l\'association. '
+    'J\'accepte, ainsi que mes deux témoins, que la photo de nos cartes CIP soit conservée comme preuve de la remise '
+    'jusqu\'à un an après la fin de la tontine. '
     'Le présent document lui est délivré pour servir et valoir ce que de droit.';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
@@ -21,6 +25,7 @@ final _fmt = NumberFormat('#,###', 'fr_FR');
 /// Ce que la remise produit : NPI du membre, deux témoins (art. 9) et les trois signatures (PNG en data URL).
 class RecuSigne {
   final String signature, membreNpi, temoinNom, temoinNpi, temoinSignature, temoin2Nom, temoin2Npi, temoin2Signature;
+  final String cipMembre, cipTemoin, cipTemoin2;
   const RecuSigne({
     required this.signature,
     required this.membreNpi,
@@ -30,22 +35,45 @@ class RecuSigne {
     required this.temoin2Nom,
     required this.temoin2Npi,
     required this.temoin2Signature,
+    required this.cipMembre,
+    required this.cipTemoin,
+    required this.cipTemoin2,
   });
 }
 
-/// Page plein écran : le membre puis les deux témoins signent sous la phrase du reçu ; null si on revient en arrière.
+/// Page plein écran : le membre puis les deux témoins signent sous la phrase du reçu et
+/// photographient leur carte CIP ; null si on revient en arrière.
 Future<RecuSigne?> signerRecu(BuildContext context,
-        {required String nom, required int montant, required String date}) =>
+        {required String nom,
+        required int montant,
+        required String date,
+        PrendrePhoto prendrePhoto = prendrePhotoCamera,
+        LireTexte lireTexte = lireTexteSurTelephone}) =>
     Navigator.push<RecuSigne>(
       context,
-      MaterialPageRoute(builder: (_) => _SignerRecu(nom: nom, montant: montant, date: date)),
+      MaterialPageRoute(
+          builder: (_) => _SignerRecu(
+              nom: nom, montant: montant, date: date, prendrePhoto: prendrePhoto, lireTexte: lireTexte)),
     );
+
+/// Photo de carte CIP prise pour une personne, et le texte lu dessus.
+class _Cip {
+  String? chemin, texte;
+  bool lecture = false;
+}
 
 class _SignerRecu extends StatefulWidget {
   final String nom;
   final int montant;
   final String date;
-  const _SignerRecu({required this.nom, required this.montant, required this.date});
+  final PrendrePhoto prendrePhoto;
+  final LireTexte lireTexte;
+  const _SignerRecu(
+      {required this.nom,
+      required this.montant,
+      required this.date,
+      required this.prendrePhoto,
+      required this.lireTexte});
 
   @override
   State<_SignerRecu> createState() => _SignerRecuState();
@@ -60,6 +88,7 @@ class _SignerRecuState extends State<_SignerRecu> {
   final _temoinNpi = TextEditingController();
   final _temoin2Nom = TextEditingController();
   final _temoin2Npi = TextEditingController();
+  final _cip = {'cip': _Cip(), 'temoinCip': _Cip(), 'temoin2Cip': _Cip()};
   final _erreurs = <String, String>{};
   bool _enCours = false;
   Size _taillePad = const Size(320, 170);
@@ -97,6 +126,8 @@ class _SignerRecuState extends State<_SignerRecu> {
       else if (temoin2Npi == temoinNpi)
         'temoin2Npi': 'Les deux témoins doivent être des personnes différentes.',
       if (_signatureTemoin2.isEmpty) 'temoin2Signature': 'Le témoin doit signer.',
+      for (final (cle, npiSaisi) in [('cip', npi), ('temoinCip', temoinNpi), ('temoin2Cip', temoin2Npi)])
+        if (_erreurCip(cle, npiSaisi) case final erreur?) cle: erreur,
     };
     setState(() => _erreurs
       ..clear()
@@ -107,7 +138,15 @@ class _SignerRecuState extends State<_SignerRecu> {
     final png = await _signature.versPng(_taillePad);
     final pngTemoin = await _signatureTemoin.versPng(_taillePad);
     final pngTemoin2 = await _signatureTemoin2.versPng(_taillePad);
+    final cips = [for (final c in _cip.values) await photoEnDataUrl(c.chemin!)];
     if (!mounted) return;
+    if (cips.contains(null)) {
+      setState(() {
+        _enCours = false;
+        _erreurs['cip'] = 'Photo illisible, reprenez-la.';
+      });
+      return;
+    }
     Navigator.pop(
         context,
         RecuSigne(
@@ -119,7 +158,86 @@ class _SignerRecuState extends State<_SignerRecu> {
           temoin2Nom: _temoin2Nom.text.trim(),
           temoin2Npi: temoin2Npi,
           temoin2Signature: pngTemoin2!,
+          cipMembre: cips[0]!,
+          cipTemoin: cips[1]!,
+          cipTemoin2: cips[2]!,
         ));
+  }
+
+  VerificationCip? _verification(String cle, String npi) {
+    final c = _cip[cle]!;
+    return c.texte == null ? null : verifierCip(c.texte!, npi, DateTime.now());
+  }
+
+  String? _erreurCip(String cle, String npi) {
+    if (_cip[cle]!.chemin == null) return 'Photographiez la carte CIP.';
+    final v = _verification(cle, npi);
+    return v == null || v.valide ? null : v.message;
+  }
+
+  Future<void> _photographier(String cle) async {
+    final c = _cip[cle]!;
+    final chemin = await widget.prendrePhoto();
+    if (chemin == null || !mounted) return;
+    setState(() {
+      c.lecture = true;
+      _erreurs.remove(cle);
+    });
+    String texte;
+    try {
+      texte = await widget.lireTexte(chemin);
+    } catch (_) {
+      texte = '';
+    }
+    if (!mounted) return;
+    setState(() {
+      c
+        ..chemin = chemin
+        ..texte = texte
+        ..lecture = false;
+    });
+  }
+
+  Widget _carteCip(String cle, TextEditingController npi) {
+    final c = _cip[cle]!;
+    final v = _verification(cle, npi.text.trim());
+    final couleur = v == null ? AppColors.textMuted : (v.valide ? AppColors.success : AppColors.danger);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        if (c.chemin != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.file(File(c.chemin!),
+                width: 64,
+                height: 42,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                    width: 64, height: 42, color: AppColors.background, child: const Icon(Icons.badge_outlined))),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _enCours || c.lecture ? null : () => _photographier(cle),
+            icon: c.lecture
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.photo_camera_outlined, size: 18),
+            label: Text(c.chemin == null ? 'Photographier sa carte CIP' : 'Reprendre la photo'),
+          ),
+        ),
+      ]),
+      if (v != null) ...[
+        const SizedBox(height: 6),
+        Row(children: [
+          Icon(v.valide ? Icons.verified_outlined : Icons.error_outline_rounded, size: 16, color: couleur),
+          const SizedBox(width: 6),
+          Expanded(child: Text(v.message, style: TextStyle(color: couleur, fontSize: 12.5))),
+        ]),
+      ] else if (_erreurs[cle] != null) ...[
+        const SizedBox(height: 6),
+        Text(_erreurs[cle]!, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
+      ],
+    ]);
   }
 
   Widget _npiChamp(TextEditingController ctrl, String label, String cle, {bool dernier = false}) => TextField(
@@ -127,6 +245,7 @@ class _SignerRecuState extends State<_SignerRecu> {
         keyboardType: TextInputType.number,
         maxLength: 10,
         textInputAction: dernier ? TextInputAction.done : TextInputAction.next,
+        onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
             labelText: label, prefixIcon: const Icon(Icons.badge_outlined, size: 20), errorText: _erreurs[cle], counterText: ''),
       );
@@ -171,6 +290,8 @@ class _SignerRecuState extends State<_SignerRecu> {
         const SizedBox(height: 12),
         _npiChamp(npi, 'NPI du $rang témoin', '${cle}Npi', dernier: true),
         const SizedBox(height: 8),
+        _carteCip('${cle}Cip', npi),
+        const SizedBox(height: 12),
         _pad(signature, 'Signature du $rang témoin', '${cle}Signature'),
       ];
 
@@ -187,6 +308,8 @@ class _SignerRecuState extends State<_SignerRecu> {
             const SizedBox(height: 16),
             _npiChamp(_npi, 'NPI du membre', 'npi'),
             const SizedBox(height: 8),
+            _carteCip('cip', _npi),
+            const SizedBox(height: 12),
             _pad(_signature, 'Signature du membre', 'signature'),
             const SizedBox(height: 24),
             const Text('Témoins',
@@ -200,6 +323,9 @@ class _SignerRecuState extends State<_SignerRecu> {
             ..._temoin('premier', _temoinNom, _temoinNpi, _signatureTemoin, 'temoin'),
             const SizedBox(height: 20),
             ..._temoin('second', _temoin2Nom, _temoin2Npi, _signatureTemoin2, 'temoin2'),
+            const SizedBox(height: 16),
+            const Text('Les cartes CIP doivent être lisibles et non expirées ; le NPI lu doit être celui saisi.',
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ],
         ),
         bottomNavigationBar: SafeArea(
@@ -332,6 +458,22 @@ class _Recu extends StatelessWidget {
             ),
           ],
         ],
+      // Envoyées par le serveur au seul admin principal ; jamais dans le PDF partagé.
+      if (d['cip'] is Map) ...[
+        const SizedBox(height: 20),
+        const Text('Cartes CIP',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+        for (final (cle, titre) in [('membre', 'Membre'), ('temoin', 'Premier témoin'), ('temoin2', 'Second témoin')])
+          if (d['cip'][cle] is String) ...[
+            const SizedBox(height: 10),
+            Text(titre, style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(base64Decode((d['cip'][cle] as String).substring(23)), fit: BoxFit.contain),
+            ),
+          ],
+      ],
       if ((d['note'] as String?)?.isNotEmpty ?? false) ...[
         const SizedBox(height: 12),
         Text('Note : ${d['note']}', style: const TextStyle(fontSize: 13, color: AppColors.text)),
