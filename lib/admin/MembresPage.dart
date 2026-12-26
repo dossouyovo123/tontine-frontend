@@ -482,6 +482,24 @@ class _MembreRow extends StatelessWidget {
 }
 
 /// Encadré d'information teinté (alerte, rappel de règle).
+/// Règlement d'un abandon (à partir du 2 janvier 2027), une ligne par étape du calcul.
+List<String> lignesReglementAbandon(Map r) {
+  final f = NumberFormat('#,###', 'fr_FR');
+  String cfa(Object? n) => '${f.format(n ?? 0)} CFA';
+  return [
+    'Cotisé sur le cycle : ${cfa(r['cotise'])}',
+    'Prélèvement : ${cfa(r['prelevement'])}',
+    'Distributions reçues : ${cfa(r['distributions'])}',
+    if (r['perd_tout'] == true)
+      'Moins de ${cfa(kSeuilAbandonnement)} cotisés : le membre perd tout (${cfa(r['part_tontinier'])} gardés par la tontine)'
+    else ...[
+      'Reste : ${cfa(r['reste'])}, partagé en deux',
+      'Part du tontinier : ${cfa(r['part_tontinier'])}',
+      'Part rendue au membre : ${cfa(r['part_membre'])}, le ${r['a_rendre_le']}',
+    ],
+  ];
+}
+
 String textePrelevementPdf(Map? p) {
   if (p == null) return 'Prélèvement de l\'année : pas encore effectué';
   final montant = NumberFormat('#,###', 'fr_FR').format(p['montant'] ?? 0);
@@ -806,7 +824,9 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                         color: PdfColors.red100,
                         borderRadius: pw.BorderRadius.circular(6)),
                     child: pw.Text(
-                      membre.perdArgentSiAbandon
+                      _data?['reglement_abandon'] is Map
+                          ? ['MEMBRE ABANDONNÉ', ...lignesReglementAbandon(_data!['reglement_abandon'] as Map)].join('\n')
+                          : membre.perdArgentSiAbandon
                           ? 'MEMBRE ABANDONNÉ — A cotisé ${fmt.format(membre.totalCotiseCfa)} CFA : PERD SON ARGENT'
                           : 'MEMBRE ABANDONNÉ — Peut récupérer son dû.',
                       style: pw.TextStyle(
@@ -1393,7 +1413,9 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
             color: AppColors.danger,
             icon: Icons.logout_rounded,
             title: 'Membre abandonné',
-            message: m.perdArgentSiAbandon
+            message: _data?['reglement_abandon'] is Map
+                ? lignesReglementAbandon(_data!['reglement_abandon'] as Map).join('\n')
+                : m.perdArgentSiAbandon
                 ? 'A cotisé ${_fmt.format(m.totalCotiseCfa)} CFA (moins de ${_fmt.format(kSeuilAbandonnement)} CFA). Perd son argent.'
                 : 'A cotisé ${_fmt.format(m.totalCotiseCfa)} CFA. Peut récupérer son dû.',
           ),
