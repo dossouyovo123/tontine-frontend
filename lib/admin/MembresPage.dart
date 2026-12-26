@@ -247,10 +247,10 @@ class _MembresPageState extends State<MembresPage> {
               ],
             ),
             // Masqué pendant la saisie : il couvrirait les résultats au-dessus du clavier.
-            floatingActionButton: MediaQuery.of(context).viewInsets.bottom > 0 ? null : FloatingActionButton.extended(
+            floatingActionButton: MediaQuery.of(context).viewInsets.bottom > 0 ? null : FloatingActionButton(
               onPressed: () => _showForm(),
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Nouveau membre', style: TextStyle(fontWeight: FontWeight.w600)),
+              tooltip: 'Nouveau membre',
+              child: const Icon(Icons.person_add_alt_1_rounded),
             ),
             body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // Recherche et filtres fixés en haut : le clavier ne les cache pas, la liste défile dessous.

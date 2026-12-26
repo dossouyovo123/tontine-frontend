@@ -20,6 +20,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const MembresPage()));
     await tester.pump();
     expect(find.text('TOTAL COTISÉ'), findsOneWidget);
+    expect(find.byTooltip('Nouveau membre'), findsOneWidget, reason: 'bouton d\'ajout en icône seule');
+    expect(find.text('Nouveau membre'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'agossou blaise');
     await tester.pump();
