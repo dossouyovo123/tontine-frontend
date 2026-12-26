@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:tontine/Core/Tontine_store.dart';
 import 'package:tontine/Core/app_theme.dart';
+import 'package:tontine/Core/ui_kit.dart';
 import 'package:tontine/admin/DistributionsPage.dart';
 import 'package:tontine/admin/Sanctions.dart';
 
@@ -21,8 +22,16 @@ void main() {
   testWidgets('le second admin voit les distributions sans pouvoir en faire', (tester) async {
     ApiService().role = 'secondaire';
     await _monter(tester, const DistributionsPage());
-    expect(find.text('HISTORIQUE'), findsOneWidget);
+    expect(find.byTooltip('Historique des distributions'), findsOneWidget);
     expect(find.text('NOUVELLE DISTRIBUTION'), findsNothing);
+  });
+
+  testWidgets('l\'écran des distributions ne liste plus l\'historique, il est en haut', (tester) async {
+    ApiService().role = 'principal';
+    await _monter(tester, const DistributionsPage());
+    expect(find.text('HISTORIQUE'), findsNothing);
+    expect(find.byType(ApercuHistorique), findsNothing);
+    expect(find.byTooltip('Historique des distributions'), findsOneWidget);
   });
 
   testWidgets('le principal garde le formulaire de distribution', (tester) async {

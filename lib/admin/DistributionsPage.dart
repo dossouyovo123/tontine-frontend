@@ -249,6 +249,11 @@ class _DistributionsPageState extends State<DistributionsPage> {
                 icon: Icons.account_balance_rounded,
                 tooltip: 'Soldes des membres',
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SoldesPage()))),
+            AppBarAction(
+                icon: Icons.history_rounded,
+                tooltip: 'Historique des distributions',
+                onPressed: () =>
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriqueDistributionsPage()))),
             AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _chargerHistorique),
           ],
         ),
@@ -269,11 +274,18 @@ class _DistributionsPageState extends State<DistributionsPage> {
               const SectionLabel('Nouvelle distribution'),
               _buildFormCard(),
             ],
-            SectionLabel('Historique',
-                trailing: Text('${_historique.length}',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
-            _buildHistorique(),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              AppCard(
+                child: EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Chargement impossible',
+                  message: _error,
+                  actionLabel: 'Réessayer',
+                  onAction: _chargerHistorique,
+                ),
+              ),
+            ],
           ]),
         ),
       ),
@@ -353,107 +365,6 @@ class _DistributionsPageState extends State<DistributionsPage> {
       ),
     );
   }
-
-  Widget _buildHistorique() {
-    if (_isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (_error != null) {
-      return AppCard(
-        child: EmptyState(
-          icon: Icons.cloud_off_rounded,
-          title: 'Chargement impossible',
-          message: _error,
-          actionLabel: 'Réessayer',
-          onAction: _chargerHistorique,
-        ),
-      );
-    }
-    if (_historique.isEmpty) {
-      return const AppCard(
-        child: EmptyState(
-          icon: Icons.account_balance_wallet_outlined,
-          title: 'Aucune distribution',
-          message: 'Les remises enregistrées apparaîtront ici.',
-        ),
-      );
-    }
-    return ApercuHistorique(
-      lignes: [for (final d in _historique) _DistributionRow(distribution: d)],
-      onVoirTout: () =>
-          Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriqueDistributionsPage())),
-    );
-  }
-}
-
-/// Ligne d'historique d'une distribution.
-class _DistributionRow extends StatelessWidget {
-  final Map<String, dynamic> distribution;
-  const _DistributionRow({required this.distribution});
-
-  @override
-  Widget build(BuildContext context) {
-    final d = distribution;
-    final nom = (d['membre']?['nom'] ?? '—').toString();
-    final montant = d['montant'] as int? ?? 0;
-    final date = (d['date_distribution'] ?? '').toString();
-    final note = d['note'] as String? ?? '';
-    final signee = d['signee'] == true;
-
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      onTap: d['id'] is int ? () => voirRecu(context, d['id'] as int) : null,
-      child: Row(children: [
-        InitialsAvatar(name: nom, size: 42),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(nom,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
-            const SizedBox(height: 2),
-            Text('Remis le ${_dateFr(date)}',
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-            const SizedBox(height: 6),
-            StatusPill(
-                label: signee ? 'Signée' : 'Non signée',
-                color: signee ? AppColors.success : AppColors.warning),
-            if (note.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(note,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
-            ],
-          ]),
-        ),
-        const SizedBox(width: 12),
-        _Amount(montant),
-      ]),
-    );
-  }
-}
-
-/// Montant aligné à droite, chiffre en gras et devise discrète.
-class _Amount extends StatelessWidget {
-  final int value;
-  const _Amount(this.value);
-
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(NumberFormat('#,###', 'fr_FR').format(value),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
-          const Text('CFA',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted, letterSpacing: 0.8)),
-        ],
-      );
 }
 
 /// Champ de sélection d'un membre, au style des champs de saisie.
@@ -598,9 +509,4 @@ class _MembrePickerSheetState extends State<_MembrePickerSheet> {
       ),
     );
   }
-}
-
-String _dateFr(String raw) {
-  final d = DateTime.tryParse(raw);
-  return d == null ? raw : DateFormat('d MMM yyyy', 'fr_FR').format(d);
 }
