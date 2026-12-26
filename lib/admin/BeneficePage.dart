@@ -28,6 +28,8 @@ class _BeneficePageState extends State<BeneficePage> {
   int _annee = _anneeCourante;
   String _recherche = '';
   bool get _enRecherche => _recherche.trim().isNotEmpty;
+  num get _total => _data?['total_benefices'] ?? 0;
+  num get _nb => _data?['nb_membres'] ?? 0;
 
   @override
   void initState() {
@@ -139,37 +141,14 @@ class _BeneficePageState extends State<BeneficePage> {
           ],
         ),
         body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // Fixée en haut : le clavier ne la cache pas et la page ne saute pas pendant la saisie.
-          if (((_data?['benefices']) as List? ?? []).isNotEmpty)
+          // Bandeau puis recherche, fixés en haut ; pendant une recherche, le bandeau laisse sa place.
+          if (!_enRecherche)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: AppSearchField(
-                  hint: 'Nom ou n° de registre', onChanged: (v) => setState(() => _recherche = v)),
-            ),
-          Expanded(child: RefreshIndicator(onRefresh: _charger, child: _contenu())),
-        ]),
-      );
-
-  Widget _contenu() {
-    final tous = ((_data?['benefices']) as List? ?? []).cast<Map<String, dynamic>>();
-    final benefices = [
-      for (final b in tous)
-        if (correspondRecherche(
-            (b['membre']?['nom'] ?? '').toString(), b['membre']?['num_registre'] as int?, _recherche))
-          b,
-    ];
-    final total = _data?['total_benefices'] ?? 0;
-    final nb = _data?['nb_membres'] ?? 0;
-
-    return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        children: [
-      if (!_enRecherche) ...[
-      HeroCard(
+              child: HeroCard(
         label: 'Total prélevé · $_annee',
-        value: _isLoading && _data == null ? '...' : '${_fmt.format(total)} CFA',
-        caption: '$nb membre${nb == 1 ? '' : 's'} prélevé${nb == 1 ? '' : 's'}',
+        value: _isLoading && _data == null ? '...' : '${_fmt.format(_total)} CFA',
+        caption: '$_nb membre${_nb == 1 ? '' : 's'} prélevé${_nb == 1 ? '' : 's'}',
         icon: Icons.account_balance_outlined,
         // Depuis 2026 le prélèvement se fait au premier paiement : le calcul manuel ne sert plus.
         footer: ApiService().estPrincipal && _annee == _anneeCourante && _annee < kPremierCycleAuto
@@ -194,6 +173,32 @@ class _BeneficePageState extends State<BeneficePage> {
               )
             : null,
       ),
+            ),
+          if (((_data?['benefices']) as List? ?? []).isNotEmpty)
+            Padding(
+              key: const ValueKey('recherche-benefices'),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: AppSearchField(
+                  hint: 'Nom ou n° de registre', onChanged: (v) => setState(() => _recherche = v)),
+            ),
+          Expanded(child: RefreshIndicator(onRefresh: _charger, child: _contenu())),
+        ]),
+      );
+
+  Widget _contenu() {
+    final tous = ((_data?['benefices']) as List? ?? []).cast<Map<String, dynamic>>();
+    final benefices = [
+      for (final b in tous)
+        if (correspondRecherche(
+            (b['membre']?['nom'] ?? '').toString(), b['membre']?['num_registre'] as int?, _recherche))
+          b,
+    ];
+
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+      if (!_enRecherche) ...[
       const SectionLabel('Exercice'),
       _YearSelector(
         annee: _annee,

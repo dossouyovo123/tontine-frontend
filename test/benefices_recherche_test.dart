@@ -37,6 +37,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
+    expect(tester.getTopLeft(find.text('TOTAL PRÉLEVÉ · ${DateTime.now().year}')).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+        reason: 'le bandeau est au-dessus de la recherche');
+
     await tester.enterText(find.byType(TextField), 'yedomon');
     await tester.pump();
 
