@@ -513,21 +513,49 @@ class EmptyState extends StatelessWidget {
       );
 }
 
-/// Champ de recherche arrondi.
-class AppSearchField extends StatelessWidget {
+/// Champ de recherche arrondi, avec un bouton pour l'effacer.
+class AppSearchField extends StatefulWidget {
   final String hint;
   final ValueChanged<String> onChanged;
   final TextEditingController? controller;
   const AppSearchField({super.key, required this.hint, required this.onChanged, this.controller});
 
   @override
-  Widget build(BuildContext context) => TextField(
-        controller: controller,
-        onChanged: onChanged,
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+  State<AppSearchField> createState() => _AppSearchFieldState();
+}
+
+class _AppSearchFieldState extends State<AppSearchField> {
+  late final TextEditingController _ctrl = widget.controller ?? TextEditingController();
+
+  @override
+  void dispose() {
+    if (widget.controller == null) _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _ctrl,
+        builder: (context, valeur, _) => TextField(
+          controller: _ctrl,
+          onChanged: widget.onChanged,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+            suffixIcon: valeur.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Effacer la recherche',
+                    icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                    onPressed: () {
+                      _ctrl.clear();
+                      FocusScope.of(context).unfocus();
+                      widget.onChanged('');
+                    },
+                  ),
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
         ),
       );
 }

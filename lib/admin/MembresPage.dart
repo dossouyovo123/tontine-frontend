@@ -13,6 +13,7 @@ import 'Soldes.dart';
 import '../Core/app_theme.dart';
 import 'FormulaireMembrePage.dart';
 import '../Core/ui_kit.dart';
+import 'choix_membre.dart';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
 
@@ -40,8 +41,7 @@ class _MembresPageState extends State<MembresPage> {
   List<Membre> get _filtered {
     final store = TontineStore();
     return store.membres.where((m) {
-      final matchSearch = m.nom.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          m.numRegistre.toString().contains(_searchQuery);
+      final matchSearch = correspondRecherche(m.nom, m.numRegistre, _searchQuery);
       bool matchStatut = true;
       if (_filterType == 'Actifs')     matchStatut = m.isActive  && !m.aAbandonne;
       if (_filterType == 'Inactifs')   matchStatut = !m.isActive && !m.aAbandonne;
@@ -246,14 +246,51 @@ class _MembresPageState extends State<MembresPage> {
                     icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: store.chargerMembres),
               ],
             ),
-            floatingActionButton: FloatingActionButton.extended(
+            // Masqué pendant la saisie : il couvrirait les résultats au-dessus du clavier.
+            floatingActionButton: MediaQuery.of(context).viewInsets.bottom > 0 ? null : FloatingActionButton.extended(
               onPressed: () => _showForm(),
               icon: const Icon(Icons.person_add_alt_1_rounded),
               label: const Text('Nouveau membre', style: TextStyle(fontWeight: FontWeight.w600)),
             ),
-            body: RefreshIndicator(
+            body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Recherche et filtres fixés en haut : le clavier ne les cache pas, la liste défile dessous.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: AppSearchField(
+                  hint: 'Nom ou n° de registre',
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Row(
+                  children: counts.entries.map((e) {
+                    final sel = _filterType == e.key;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text('${e.key}  ${e.value}'),
+                        selected: sel,
+                        showCheckmark: false,
+                        onSelected: (_) => setState(() => _filterType = e.key),
+                        labelStyle: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: sel ? Colors.white : AppColors.text),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
               onRefresh: store.chargerMembres,
-              child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
+              child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                if (_searchQuery.trim().isEmpty) ...[
                 HeroCard(
                   label: 'Total cotisé',
                   value: '${_fmt.format(totalCotise)} CFA',
@@ -265,36 +302,12 @@ class _MembresPageState extends State<MembresPage> {
                     _HeroStat(value: '${store.membres.length}', label: 'Total', last: true),
                   ]),
                 ),
-                const SizedBox(height: 16),
-                AppSearchField(
-                  hint: 'Nom ou n° de registre',
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                ),
-                const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: counts.entries.map((e) {
-                      final sel = _filterType == e.key;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text('${e.key}  ${e.value}'),
-                          selected: sel,
-                          showCheckmark: false,
-                          onSelected: (_) => setState(() => _filterType = e.key),
-                          labelStyle: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: sel ? Colors.white : AppColors.text),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
+                ],
                 ..._liste(store, filtered),
               ]),
             ),
+              ),
+            ]),
           ),
         );
       },

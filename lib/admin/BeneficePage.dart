@@ -27,14 +27,6 @@ class _BeneficePageState extends State<BeneficePage> {
   String? _error;
   int _annee = _anneeCourante;
   String _recherche = '';
-  final _rechercheCtrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _rechercheCtrl.dispose();
-    super.dispose();
-  }
-
   bool get _enRecherche => _recherche.trim().isNotEmpty;
 
   @override
@@ -151,26 +143,8 @@ class _BeneficePageState extends State<BeneficePage> {
           if (((_data?['benefices']) as List? ?? []).isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: TextField(
-                controller: _rechercheCtrl,
-                onChanged: (v) => setState(() => _recherche = v),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Nom ou n° de registre',
-                  prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
-                  suffixIcon: _enRecherche
-                      ? IconButton(
-                          tooltip: 'Effacer la recherche',
-                          icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
-                          onPressed: () {
-                            _rechercheCtrl.clear();
-                            FocusScope.of(context).unfocus();
-                            setState(() => _recherche = '');
-                          },
-                        )
-                      : null,
-                ),
-              ),
+              child: AppSearchField(
+                  hint: 'Nom ou n° de registre', onChanged: (v) => setState(() => _recherche = v)),
             ),
           Expanded(child: RefreshIndicator(onRefresh: _charger, child: _contenu())),
         ]),
