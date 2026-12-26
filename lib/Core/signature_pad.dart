@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
@@ -69,6 +70,15 @@ void _peindre(Canvas canvas, List<List<Offset>> traits) {
 }
 
 /// Cadre où le membre signe avec le doigt.
+/// Prend le doigt dès qu'il touche la zone : sinon la page qui défile autour gagne les traits verticaux.
+class _TraitImmediat extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+}
+
 class SignaturePad extends StatelessWidget {
   final SignatureController controller;
   const SignaturePad({super.key, required this.controller});
@@ -82,10 +92,16 @@ class SignaturePad extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.border, width: 1.5),
           ),
-          child: GestureDetector(
+          child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPanStart: (d) => controller._commencer(d.localPosition),
-            onPanUpdate: (d) => controller._prolonger(d.localPosition),
+            gestures: {
+              _TraitImmediat: GestureRecognizerFactoryWithHandlers<_TraitImmediat>(
+                _TraitImmediat.new,
+                (r) => r
+                  ..onStart = ((d) => controller._commencer(d.localPosition))
+                  ..onUpdate = ((d) => controller._prolonger(d.localPosition)),
+              ),
+            },
             child: ListenableBuilder(
               listenable: controller,
               builder: (_, __) => CustomPaint(

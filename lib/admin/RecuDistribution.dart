@@ -18,15 +18,24 @@ String phraseRecu(String nom) =>
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
 
-/// Fait signer le membre sous la phrase du reçu ; renvoie la signature (PNG en data URL) ou null.
-Future<String?> signerRecu(BuildContext context,
+/// Ce que la remise produit : NPI du membre, témoin et les deux signatures (PNG en data URL).
+class RecuSigne {
+  final String signature, membreNpi, temoinNom, temoinNpi, temoinSignature;
+  const RecuSigne({
+    required this.signature,
+    required this.membreNpi,
+    required this.temoinNom,
+    required this.temoinNpi,
+    required this.temoinSignature,
+  });
+}
+
+/// Page plein écran : le membre puis le témoin signent sous la phrase du reçu ; null si on revient en arrière.
+Future<RecuSigne?> signerRecu(BuildContext context,
         {required String nom, required int montant, required String date}) =>
-    showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      enableDrag: false,
-      builder: (_) => _SignerRecu(nom: nom, montant: montant, date: date),
+    Navigator.push<RecuSigne>(
+      context,
+      MaterialPageRoute(builder: (_) => _SignerRecu(nom: nom, montant: montant, date: date)),
     );
 
 class _SignerRecu extends StatefulWidget {
@@ -41,79 +50,142 @@ class _SignerRecu extends StatefulWidget {
 
 class _SignerRecuState extends State<_SignerRecu> {
   final _signature = SignatureController();
-  String? _erreur;
+  final _signatureTemoin = SignatureController();
+  final _npi = TextEditingController();
+  final _temoinNom = TextEditingController();
+  final _temoinNpi = TextEditingController();
+  final _erreurs = <String, String>{};
   bool _enCours = false;
+  Size _taillePad = const Size(320, 170);
+
+  static final _npiValide = RegExp(r'^\d{10}$');
 
   @override
   void dispose() {
-    _signature.dispose();
+    for (final c in [_signature, _signatureTemoin]) {
+      c.dispose();
+    }
+    for (final c in [_npi, _temoinNom, _temoinNpi]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _valider(Size taille) async {
-    if (_signature.isEmpty) {
-      setState(() => _erreur = 'Le membre doit signer avant de recevoir l\'argent.');
-      return;
-    }
+  Future<void> _valider() async {
+    FocusScope.of(context).unfocus();
+    final npi = _npi.text.trim(), temoinNpi = _temoinNpi.text.trim();
+    final erreurs = <String, String>{
+      if (!_npiValide.hasMatch(npi)) 'npi': 'Le NPI compte 10 chiffres.',
+      if (_signature.isEmpty) 'signature': 'Le membre doit signer.',
+      if (_temoinNom.text.trim().isEmpty) 'temoinNom': 'Le nom du témoin est obligatoire.',
+      if (!_npiValide.hasMatch(temoinNpi))
+        'temoinNpi': 'Le NPI compte 10 chiffres.'
+      else if (temoinNpi == npi)
+        'temoinNpi': 'Le témoin doit être une autre personne que le membre.',
+      if (_signatureTemoin.isEmpty) 'temoinSignature': 'Le témoin doit signer.',
+    };
+    setState(() => _erreurs
+      ..clear()
+      ..addAll(erreurs));
+    if (erreurs.isNotEmpty) return;
+
     setState(() => _enCours = true);
-    final png = await _signature.versPng(taille);
-    if (mounted) Navigator.pop(context, png);
+    final png = await _signature.versPng(_taillePad);
+    final pngTemoin = await _signatureTemoin.versPng(_taillePad);
+    if (!mounted) return;
+    Navigator.pop(
+        context,
+        RecuSigne(
+          signature: png!,
+          membreNpi: npi,
+          temoinNom: _temoinNom.text.trim(),
+          temoinNpi: temoinNpi,
+          temoinSignature: pngTemoin!,
+        ));
   }
 
+  Widget _npiChamp(TextEditingController ctrl, String label, String cle, {bool dernier = false}) => TextField(
+        controller: ctrl,
+        keyboardType: TextInputType.number,
+        maxLength: 10,
+        textInputAction: dernier ? TextInputAction.done : TextInputAction.next,
+        decoration: InputDecoration(
+            labelText: label, prefixIcon: const Icon(Icons.badge_outlined, size: 20), errorText: _erreurs[cle], counterText: ''),
+      );
+
+  Widget _pad(SignatureController ctrl, String titre, String cle) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text(titre,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+            ),
+            TextButton.icon(
+              onPressed: _enCours ? null : ctrl.clear,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Effacer'),
+            ),
+          ]),
+          LayoutBuilder(builder: (context, c) {
+            _taillePad = Size(c.maxWidth, 170);
+            return SizedBox(height: 170, child: SignaturePad(controller: ctrl));
+          }),
+          if (_erreurs[cle] != null) ...[
+            const SizedBox(height: 6),
+            Text(_erreurs[cle]!, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
+          ],
+        ],
+      );
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppTopBar(
+          title: 'Reçu à signer',
+          subtitle: '${widget.nom} · ${_fmt.format(widget.montant)} F CFA · le ${widget.date}',
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            _Phrase(phraseRecu(widget.nom)),
+            const SizedBox(height: 16),
+            _npiChamp(_npi, 'NPI du membre', 'npi'),
+            const SizedBox(height: 8),
+            _pad(_signature, 'Signature du membre', 'signature'),
+            const SizedBox(height: 24),
+            const Text('Témoin',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
+            const SizedBox(height: 2),
+            const Text('Il répond de la remise en cas de décès du membre ou de litige.',
+                style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _temoinNom,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                  labelText: 'Nom du témoin',
+                  prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
+                  errorText: _erreurs['temoinNom']),
+            ),
+            const SizedBox(height: 12),
+            _npiChamp(_temoinNpi, 'NPI du témoin', 'temoinNpi', dernier: true),
+            const SizedBox(height: 8),
+            _pad(_signatureTemoin, 'Signature du témoin', 'temoinSignature'),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: _enCours ? null : _valider,
+              icon: const Icon(Icons.draw_rounded),
+              label: const Text('Valider la remise'),
             ),
           ),
-          const SizedBox(height: 18),
-          const Text('Reçu à signer',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.text)),
-          const SizedBox(height: 4),
-          Text('${widget.nom} · ${_fmt.format(widget.montant)} F CFA · le ${widget.date}',
-              style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
-          const SizedBox(height: 16),
-          _Phrase(phraseRecu(widget.nom)),
-          const SizedBox(height: 16),
-          const Text('Signature du membre',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
-          const SizedBox(height: 8),
-          LayoutBuilder(builder: (context, c) {
-            final taille = Size(c.maxWidth, 170);
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(height: taille.height, child: SignaturePad(controller: _signature)),
-              if (_erreur != null) ...[
-                const SizedBox(height: 8),
-                Text(_erreur!, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
-              ],
-              const SizedBox(height: 18),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
-                    onPressed: _enCours ? null : _signature.clear,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Effacer'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 50)),
-                    onPressed: _enCours ? null : () => _valider(taille),
-                    icon: const Icon(Icons.draw_rounded),
-                    label: const Text('Valider la remise'),
-                  ),
-                ),
-              ]),
-            ]);
-          }),
-        ]),
+        ),
       );
 }
 
@@ -143,7 +215,8 @@ Future<void> voirRecu(BuildContext context, int distributionId) => showModalBott
         future: ApiService().getDistribution(distributionId),
         builder: (context, snap) {
           final d = snap.data;
-          return Padding(
+          // Deux signatures : le reçu peut dépasser la hauteur de l'écran.
+          return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             child: snap.hasError
                 ? const EmptyState(
@@ -206,6 +279,30 @@ class _Recu extends StatelessWidget {
       ] else
         const Text('Distribution enregistrée avant la signature électronique.',
             style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+      if (d['membre_npi'] != null) ...[
+        const SizedBox(height: 6),
+        Text('NPI du membre : ${d['membre_npi']}', style: const TextStyle(fontSize: 12.5, color: AppColors.text)),
+      ],
+      if (d['temoin'] is Map) ...[
+        const SizedBox(height: 16),
+        Text('Témoin : ${d['temoin']['nom']} · NPI ${d['temoin']['npi']}',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+        if (d['temoin_signature'] is String) ...[
+          const SizedBox(height: 8),
+          Container(
+            height: 120,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.memory(base64Decode((d['temoin_signature'] as String).substring(22)), fit: BoxFit.contain),
+            ),
+          ),
+        ],
+      ],
       if ((d['note'] as String?)?.isNotEmpty ?? false) ...[
         const SizedBox(height: 12),
         Text('Note : ${d['note']}', style: const TextStyle(fontSize: 13, color: AppColors.text)),
@@ -219,6 +316,7 @@ class _Recu extends StatelessWidget {
 pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
   final nom = (d['membre']?['nom'] ?? '').toString();
   final signature = d['signature'] as String?;
+  final temoinSignature = d['temoin_signature'] as String?;
   return pw.Container(
     margin: const pw.EdgeInsets.only(top: 10),
     padding: const pw.EdgeInsets.all(12),
@@ -255,6 +353,27 @@ pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
       else
         pw.Text('Non signée (distribution enregistrée avant la signature électronique).',
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+      if (d['membre_npi'] != null) ...[
+        pw.SizedBox(height: 4),
+        pw.Text('NPI du membre : ${d['membre_npi']}', style: const pw.TextStyle(fontSize: 9)),
+      ],
+      if (d['temoin'] is Map) ...[
+        pw.SizedBox(height: 8),
+        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+          if (temoinSignature != null && temoinSignature.startsWith('data:image/png;base64,'))
+            pw.Container(
+              width: 180,
+              height: 70,
+              decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
+              child: pw.Image(pw.MemoryImage(base64Decode(temoinSignature.substring(22))), fit: pw.BoxFit.contain),
+            ),
+          pw.SizedBox(width: 12),
+          pw.Expanded(
+            child: pw.Text('Témoin : ${d['temoin']['nom']} · NPI ${d['temoin']['npi']}',
+                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+          ),
+        ]),
+      ],
     ]),
   );
 }

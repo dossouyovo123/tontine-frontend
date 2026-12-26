@@ -34,4 +34,24 @@ void main() {
   test('une signature vide ne s\'exporte pas', () async {
     expect(await SignatureController().versPng(const Size(300, 160)), isNull);
   });
+
+  testWidgets('dans une page qui défile, un trait vertical dessine au lieu de faire défiler', (tester) async {
+    final ctrl = SignatureController();
+    final defilement = ScrollController();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListView(controller: defilement, children: [
+          const SizedBox(height: 300),
+          SizedBox(height: 170, child: SignaturePad(controller: ctrl)),
+          const SizedBox(height: 1200),
+        ]),
+      ),
+    ));
+
+    await tester.drag(find.byType(SignaturePad), const Offset(0, -80));
+    await tester.pump();
+
+    expect(ctrl.isEmpty, isFalse);
+    expect(defilement.offset, 0);
+  });
 }

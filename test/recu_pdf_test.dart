@@ -18,12 +18,15 @@ void main() {
           'signee_le': '06/03/2027 11:00',
           'remis_par': 'Principal',
           'signature': _png,
+          'membre_npi': '1234567890',
+          'temoin': {'nom': 'Afi Dossou', 'npi': '0987654321'},
+          'temoin_signature': _png,
         }),
       ));
 
     final octets = await doc.save();
 
     expect(octets.length, greaterThan(1000));
-    expect(String.fromCharCodes(octets), contains('/Subtype/Image'));
+    expect('/Subtype/Image'.allMatches(String.fromCharCodes(octets)).length, 4, reason: 'deux images (membre, témoin), chacune avec son masque de transparence');
   });
 }

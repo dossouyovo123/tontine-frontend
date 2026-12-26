@@ -403,11 +403,16 @@ class ApiService {
     required int montant,
     required String date,
     required String signature,
+    required String membreNpi,
+    required String temoinNom,
+    required String temoinNpi,
+    required String temoinSignature,
     String? note,
   }) async =>
       (await req('POST', '/distributions', body: {
         'membre_id': membreId, 'montant': montant, 'date_distribution': date,
-        'signature': signature,
+        'signature': signature, 'membre_npi': membreNpi,
+        'temoin_nom': temoinNom, 'temoin_npi': temoinNpi, 'temoin_signature': temoinSignature,
         if (note != null) 'note': note,
       })) as Map<String, dynamic>;
 

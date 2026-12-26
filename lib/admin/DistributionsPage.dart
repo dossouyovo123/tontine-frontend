@@ -115,9 +115,9 @@ class _DistributionsPageState extends State<DistributionsPage> {
 
     final dateApi = DateFormat('yyyy-MM-dd').format(dateParsed);
 
-    final signature = await signerRecu(context,
+    final recu = await signerRecu(context,
         nom: _selectedMembre!.nom, montant: montant, date: dateSaisie);
-    if (signature == null) return;
+    if (recu == null) return;
 
     setState(() => _isSaving = true);
     try {
@@ -125,7 +125,11 @@ class _DistributionsPageState extends State<DistributionsPage> {
         membreId: _selectedMembre!.id,
         montant: montant,
         date: dateApi,
-        signature: signature,
+        signature: recu.signature,
+        membreNpi: recu.membreNpi,
+        temoinNom: recu.temoinNom,
+        temoinNpi: recu.temoinNpi,
+        temoinSignature: recu.temoinSignature,
         note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
       );
       if (mounted) {
