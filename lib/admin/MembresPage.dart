@@ -253,9 +253,27 @@ class _MembresPageState extends State<MembresPage> {
               child: const Icon(Icons.person_add_alt_1_rounded),
             ),
             body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // Recherche et filtres fixés en haut : le clavier ne les cache pas, la liste défile dessous.
+              // Bandeau, recherche et filtres fixés en haut : seule la liste défile dessous.
+              // Pendant une recherche, le bandeau laisse sa place aux résultats.
+              if (_searchQuery.trim().isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: HeroCard(
+                    label: 'Total cotisé',
+                    value: '${_fmt.format(totalCotise)} CFA',
+                    icon: Icons.account_balance_outlined,
+                    footer: Row(children: [
+                      _HeroStat(value: '$nbActifs', label: 'Actifs'),
+                      _HeroStat(value: '$nbInactifs', label: 'Inactifs'),
+                      _HeroStat(value: '$nbAbandons', label: 'Abandons'),
+                      _HeroStat(value: '${store.membres.length}', label: 'Total', last: true),
+                    ]),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                // La clé garde le champ (texte, clavier) quand le bandeau au-dessus disparaît.
+                key: const ValueKey('recherche-membres'),
                 child: AppSearchField(
                   hint: 'Nom ou n° de registre',
                   onChanged: (v) => setState(() => _searchQuery = v),
@@ -290,19 +308,6 @@ class _MembresPageState extends State<MembresPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: [
-                if (_searchQuery.trim().isEmpty) ...[
-                HeroCard(
-                  label: 'Total cotisé',
-                  value: '${_fmt.format(totalCotise)} CFA',
-                  icon: Icons.account_balance_outlined,
-                  footer: Row(children: [
-                    _HeroStat(value: '$nbActifs', label: 'Actifs'),
-                    _HeroStat(value: '$nbInactifs', label: 'Inactifs'),
-                    _HeroStat(value: '$nbAbandons', label: 'Abandons'),
-                    _HeroStat(value: '${store.membres.length}', label: 'Total', last: true),
-                  ]),
-                ),
-                ],
                 ..._liste(store, filtered),
               ]),
             ),

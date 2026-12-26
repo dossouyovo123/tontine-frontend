@@ -20,6 +20,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const MembresPage()));
     await tester.pump();
     expect(find.text('TOTAL COTISÉ'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('TOTAL COTISÉ')).dy, lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+        reason: 'le bandeau est au-dessus de la recherche');
     expect(find.byTooltip('Nouveau membre'), findsOneWidget, reason: 'bouton d\'ajout en icône seule');
     expect(find.text('Nouveau membre'), findsNothing);
 
