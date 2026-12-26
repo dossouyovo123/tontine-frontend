@@ -1,0 +1,5 @@
+# Copier en android/key.properties (ignoré par git) et remplir.
+storeFile=my-release-key.jks
+storePassword=
+keyAlias=my-key-alias
+keyPassword=

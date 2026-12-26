@@ -4,6 +4,12 @@ plugins {
     id 'dev.flutter.flutter-gradle-plugin'
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { keystoreProperties.load(it) }
+}
+
 android {
     namespace 'com.example.untitled3'
     compileSdkVersion flutter.compileSdkVersion
@@ -17,10 +23,11 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file("my-release-key.jks") // juste le nom
-            storePassword "josemario"
-            keyAlias "my-key-alias"
-            keyPassword "josemario"
+            // Mots de passe hors de git : android/key.properties (voir key.properties.example).
+            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+            storePassword keystoreProperties['storePassword']
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
         }
     }
 
