@@ -59,13 +59,9 @@ class _SanctionsPageState extends State<SanctionsPage> {
         orElse: () => {'montant': 0})['montant'] as int;
   }
 
-  int get _encaisse => _sanctions
-      .where((s) => s['statut'] == 'paye')
-      .fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
+  int get _encaisse => totauxSanctions(_sanctions, DateTime.now().year).encaisse;
 
-  int get _attente => _sanctions
-      .where((s) => s['statut'] != 'paye' && sanctionComptee(s))
-      .fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
+  int get _attente => totauxSanctions(_sanctions, DateTime.now().year).attente;
 
   Future<void> _appliquerSanction() async {
     FocusScope.of(context).unfocus();
@@ -170,7 +166,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
           padding: EdgeInsets.fromLTRB(16, 4, 16, MediaQuery.of(context).viewInsets.bottom + 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SectionLabel('Synthèse'),
+            SectionLabel('Synthèse ${DateTime.now().year}'),
             StatGrid(children: [
               StatTile(
                   label: 'Encaissé',

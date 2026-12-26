@@ -919,6 +919,21 @@ void unawaited(Future<void> future) => future.ignore();
 /// elles sont annulées quand le membre est marqué abandonné. Une sanction payée compte toujours.
 bool sanctionComptee(Map s) => s['statut'] == 'paye' || s['etat'] == null;
 
+/// Encaissé et en attente des sanctions datées de [annee] (date « jj/mm/aaaa ») : chaque tontine se règle à part.
+({int encaisse, int attente}) totauxSanctions(Iterable<Map> sanctions, int annee) {
+  var encaisse = 0, attente = 0;
+  for (final s in sanctions) {
+    if (!'${s['date_sanction'] ?? ''}'.endsWith('/$annee') || !sanctionComptee(s)) continue;
+    final montant = (s['montant'] as num?)?.toInt() ?? 0;
+    if (s['statut'] == 'paye') {
+      encaisse += montant;
+    } else {
+      attente += montant;
+    }
+  }
+  return (encaisse: encaisse, attente: attente);
+}
+
 String libelleSanction(Map s) {
   if (s['statut'] == 'paye') return 'Payée';
   return switch (s['etat']) {

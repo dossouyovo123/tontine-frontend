@@ -15,4 +15,16 @@ void main() {
     expect(libelleSanction({'statut': 'en_attente', 'etat': 'mise_de_cote'}), 'Mise de côté');
     expect(libelleSanction({'statut': 'en_attente', 'etat': 'annulee'}), 'Annulée (abandon)');
   });
+
+  test('la synthèse des sanctions ne compte que l\'année demandée', () {
+    final sanctions = [
+      {'statut': 'paye', 'montant': 500, 'date_sanction': '20/12/2026', 'etat': null},
+      {'statut': 'en_attente', 'montant': 2000, 'date_sanction': '07/11/2026', 'etat': null},
+      {'statut': 'paye', 'montant': 300, 'date_sanction': '06/02/2027', 'etat': null},
+      {'statut': 'en_attente', 'montant': 500, 'date_sanction': '13/02/2027', 'etat': null},
+      {'statut': 'en_attente', 'montant': 300, 'date_sanction': '13/02/2027', 'etat': 'annulee'},
+    ];
+    expect(totauxSanctions(sanctions, 2027), (encaisse: 300, attente: 500));
+    expect(totauxSanctions(sanctions, 2026), (encaisse: 500, attente: 2000));
+  });
 }
