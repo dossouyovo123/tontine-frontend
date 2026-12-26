@@ -635,7 +635,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
     final now    = DateFormat('dd/MM/yyyy à HH:mm').format(DateTime.now());
 
     final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
-    final totalSanctions = _sanctions.fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
+    final totalSanctions = _sanctions.where(sanctionComptee).fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
     // Les images de signature ne sont servies qu'au principal, distribution par distribution.
     final recus = (type == 'complet' || type == 'distributions') && ApiService().estPrincipal
         ? await Future.wait(_distributions
@@ -906,7 +906,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               (s['motif']?.toString() ?? '')
                   .replaceAll('_', ' '),
               '${fmt.format(s['montant'] ?? 0)} CFA',
-              s['statut'] == 'paye' ? 'Payé' : 'En attente',
+              libelleSanction(s),
             ])
                 .toList(),
             statusColIndex: 3,
@@ -1013,7 +1013,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                   statusColIndex != null && e.key == statusColIndex;
               PdfColor tc = PdfColors.black;
               if (isStatus) {
-                if (e.value == 'Payé') tc = PdfColors.green700;
+                if (e.value == 'Payé' || e.value == 'Payée') tc = PdfColors.green700;
                 if (e.value == 'En attente') tc = PdfColors.orange700;
                 if (e.value == 'Non encaissée') tc = PdfColors.red700;
               }
@@ -1167,7 +1167,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
   Widget build(BuildContext context) {
     final m = widget.membre;
     final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
-    final totalSanctions = _sanctions.fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
+    final totalSanctions = _sanctions.where(sanctionComptee).fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
 
     return DefaultTabController(
       length: 4,
@@ -1297,9 +1297,12 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                             title: (s['motif'] as String? ?? '').replaceAll('_', ' '),
                             subtitle: '${s['date_sanction'] ?? ''}',
                             amount: '${_fmt.format(s['montant'] ?? 0)} CFA',
-                            pill: s['statut'] == 'paye'
-                                ? const StatusPill(label: 'Payé', color: AppColors.success)
-                                : const StatusPill(label: 'En attente', color: AppColors.warning),
+                            muted: !sanctionComptee(s),
+                            pill: StatusPill(
+                                label: libelleSanction(s),
+                                color: s['statut'] == 'paye'
+                                    ? AppColors.success
+                                    : sanctionComptee(s) ? AppColors.warning : AppColors.textMuted),
                           ),
                       ],
                       totalLabel: 'Total sanctions',

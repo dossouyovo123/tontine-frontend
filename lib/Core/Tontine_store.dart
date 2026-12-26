@@ -871,3 +871,15 @@ class TontineStore extends ChangeNotifier {
 
 // Helper pour appel async non-attendu
 void unawaited(Future<void> future) => future.ignore();
+/// Après 10 semaines sans cotiser, le serveur met les sanctions impayées de côté ;
+/// elles sont annulées quand le membre est marqué abandonné. Une sanction payée compte toujours.
+bool sanctionComptee(Map s) => s['statut'] == 'paye' || s['etat'] == null;
+
+String libelleSanction(Map s) {
+  if (s['statut'] == 'paye') return 'Payée';
+  return switch (s['etat']) {
+    'mise_de_cote' => 'Mise de côté',
+    'annulee' => 'Annulée (abandon)',
+    _ => 'En attente',
+  };
+}

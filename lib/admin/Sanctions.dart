@@ -66,7 +66,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
       .fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
 
   int get _attente => _sanctions
-      .where((s) => s['statut'] != 'paye')
+      .where((s) => s['statut'] != 'paye' && sanctionComptee(s))
       .fold(0, (s, x) => s + (x['montant'] as int? ?? 0));
 
   Future<void> _appliquerSanction() async {
@@ -305,7 +305,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
           padding: const EdgeInsets.only(bottom: 10),
           child: _SanctionRow(
             sanction: s,
-            onMarquerPaye: s['statut'] == 'paye' ? null : () => _marquerPaye(s),
+            onMarquerPaye: s['statut'] == 'paye' || s['etat'] == 'annulee' ? null : () => _marquerPaye(s),
           ),
         ),
     ]);
@@ -387,7 +387,9 @@ class _SanctionRow extends StatelessWidget {
             const SizedBox(height: 8),
             isPaid
                 ? const StatusPill(label: 'Payée', color: AppColors.success, icon: Icons.check_rounded)
-                : const StatusPill(label: 'En attente', color: AppColors.warning, icon: Icons.schedule_rounded),
+                : sanctionComptee(s)
+                    ? const StatusPill(label: 'En attente', color: AppColors.warning, icon: Icons.schedule_rounded)
+                    : StatusPill(label: libelleSanction(s), color: AppColors.textMuted, icon: Icons.pause_rounded),
           ]),
         ),
         const SizedBox(width: 12),
@@ -396,7 +398,7 @@ class _SanctionRow extends StatelessWidget {
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
           const Text('CFA',
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.textMuted, letterSpacing: 0.8)),
-          if (!isPaid) ...[
+          if (onMarquerPaye != null) ...[
             const SizedBox(height: 8),
             const Text('Marquer payée',
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.navy)),
