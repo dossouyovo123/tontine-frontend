@@ -23,11 +23,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
 
   static final _fmt = NumberFormat('#,###', 'fr_FR');
 
-  final List<Map<String, dynamic>> _motifs = [
-    {'label': 'Absence non justifiée', 'api_key': 'absence_non_justifiee', 'montant': kSanctionAbsence, 'icon': Icons.person_off_outlined},
-    {'label': 'Retard réunion', 'api_key': 'retard_reunion', 'montant': kSanctionRetard, 'icon': Icons.schedule_rounded},
-    {'label': 'Retard cotisation', 'api_key': 'retard_cotisation', 'montant': kSanctionRetard, 'icon': Icons.event_busy_outlined},
-  ];
+  final _motifs = motifsSanction;
 
   @override
   void initState() {
@@ -527,6 +523,14 @@ class _DetailRow extends StatelessWidget {
         ]),
       );
 }
+
+/// Pénalités manuelles du règlement (art. 13 et note sur le livret).
+const List<Map<String, dynamic>> motifsSanction = [
+  {'label': 'Absence non justifiée', 'api_key': 'absence_non_justifiee', 'montant': kSanctionAbsence, 'icon': Icons.person_off_outlined},
+  {'label': 'Retard réunion', 'api_key': 'retard_reunion', 'montant': kSanctionRetard, 'icon': Icons.schedule_rounded},
+  {'label': 'Retard cotisation', 'api_key': 'retard_cotisation', 'montant': kSanctionRetard, 'icon': Icons.event_busy_outlined},
+  {'label': 'Livret perdu', 'api_key': 'livret_perdu', 'montant': kSanctionLivret, 'icon': Icons.menu_book_outlined},
+];
 
 String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
