@@ -482,6 +482,12 @@ class _MembreRow extends StatelessWidget {
 }
 
 /// Encadré d'information teinté (alerte, rappel de règle).
+String textePrelevementPdf(Map? p) {
+  if (p == null) return 'Prélèvement de l\'année : pas encore effectué';
+  final montant = NumberFormat('#,###', 'fr_FR').format(p['montant'] ?? 0);
+  return 'Prélèvement de l\'année effectué : $montant CFA${p['date'] != null ? ' le ${p['date']}' : ''}';
+}
+
 class _PrelevementBadge extends StatelessWidget {
   final Map prelevement;
   const _PrelevementBadge({required this.prelevement});
@@ -789,6 +795,9 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                   pw.SizedBox(width: 6),
                   _pdfBox('${fmt.format(totalDistrib)} CFA', 'Distributions', PdfColors.green700),
                 ]),
+                pw.SizedBox(height: 8),
+                pw.Text(textePrelevementPdf(_data?['prelevement'] as Map?),
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.amber900)),
                 if (membre.aAbandonne) ...[
                   pw.SizedBox(height: 8),
                   pw.Container(
