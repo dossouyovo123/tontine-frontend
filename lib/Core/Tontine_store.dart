@@ -71,7 +71,9 @@ class TontineModel {
 // ============================================================
 
 class ApiService {
- static const String baseUrl = 'https://tontineapp.com/api/v1';
+  // En local : flutter run --dart-define=API_URL=http://127.0.0.1:8000/api/v1
+  static const String baseUrl =
+      String.fromEnvironment('API_URL', defaultValue: 'https://tontineapp.com/api/v1');
   static final ApiService _i = ApiService._();
   ApiService._();
   factory ApiService() => _i;
