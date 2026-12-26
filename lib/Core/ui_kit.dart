@@ -102,6 +102,26 @@ class AppBarAction extends StatelessWidget {
       );
 }
 
+/// Les dernières lignes d'un historique, puis un bouton vers la page complète.
+class ApercuHistorique extends StatelessWidget {
+  final List<Widget> lignes;
+  final VoidCallback onVoirTout;
+  final int nombre;
+  const ApercuHistorique({super.key, required this.lignes, required this.onVoirTout, this.nombre = 5});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final l in lignes.take(nombre)) Padding(padding: const EdgeInsets.only(bottom: 10), child: l),
+        if (lignes.length > nombre)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: onVoirTout,
+            icon: const Icon(Icons.history_rounded, size: 18),
+            label: Text('Voir tout l\'historique (${lignes.length})'),
+          ),
+      ]);
+}
+
 /// Libellé de section en petites capitales espacées.
 class SectionLabel extends StatelessWidget {
   final String text;

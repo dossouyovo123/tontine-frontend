@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
+import '../main.dart' show HistoriqueSanctionsPage;
 
 class SanctionsPage extends StatefulWidget {
   const SanctionsPage({super.key});
@@ -301,18 +302,18 @@ class _SanctionsPageState extends State<SanctionsPage> {
         ),
       );
     }
-    return Column(children: [
-      for (final s in _sanctions)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _SanctionRow(
+    return ApercuHistorique(
+      lignes: [
+        for (final s in _sanctions)
+          _SanctionRow(
             sanction: s,
             onMarquerPaye: !ApiService().estPrincipal || s['statut'] == 'paye' || s['etat'] == 'annulee'
                 ? null
                 : () => _marquerPaye(s),
           ),
-        ),
-    ]);
+      ],
+      onVoirTout: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriqueSanctionsPage())),
+    );
   }
 }
 

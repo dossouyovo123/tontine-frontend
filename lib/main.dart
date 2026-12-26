@@ -524,7 +524,7 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
 
   int get _totalEncaisse => _sanctions.where((s) => s['statut'] == 'paye')
       .fold(0, (sum, s) => sum + (s['montant'] as int? ?? 0));
-  int get _totalAttente  => _sanctions.where((s) => s['statut'] != 'paye')
+  int get _totalAttente  => _sanctions.where((s) => s['statut'] != 'paye' && sanctionComptee(s))
       .fold(0, (sum, s) => sum + (s['montant'] as int? ?? 0));
 
   @override
@@ -597,17 +597,21 @@ class _HistoriqueSanctionsPageState extends State<HistoriqueSanctionsPage> {
   Widget _sanctionRow(Map<String, dynamic> s) {
     final motif = (s['motif'] as String? ?? '').replaceAll('_', ' ');
     final isPaid = s['statut'] == 'paye';
+    final peutMarquer = ApiService().estPrincipal && !isPaid && s['etat'] != 'annulee';
     return _HistoryRow(
       nom: (s['membre']?['nom'] ?? '—').toString(),
       ligne: '${motif.isEmpty ? motif : motif[0].toUpperCase() + motif.substring(1)}'
           ' · ${_dateFr((s['date_sanction'] ?? '').toString())}',
       montant: s['montant'] as int? ?? 0,
-      muted: isPaid,
+      muted: isPaid || !sanctionComptee(s),
       status: isPaid
           ? const StatusPill(label: 'Payée', color: AppColors.success, icon: Icons.check_rounded)
-          : const StatusPill(label: 'En attente', color: AppColors.warning, icon: Icons.schedule_rounded),
-      action: isPaid ? null : 'Marquer payée',
-      onTap: isPaid ? null : () => _marquerPaye(s),
+          : sanctionComptee(s)
+              ? const StatusPill(label: 'En attente', color: AppColors.warning, icon: Icons.schedule_rounded)
+              : StatusPill(label: libelleSanction(s), color: AppColors.textMuted, icon: Icons.pause_rounded),
+      // Seul le principal encaisse une sanction ; une sanction annulée ne se paie plus.
+      action: peutMarquer ? 'Marquer payée' : null,
+      onTap: peutMarquer ? () => _marquerPaye(s) : null,
     );
   }
 }

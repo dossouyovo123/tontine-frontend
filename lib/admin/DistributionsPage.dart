@@ -7,6 +7,7 @@ import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
 import 'RecuDistribution.dart';
 import 'Soldes.dart';
+import '../main.dart' show HistoriqueDistributionsPage;
 
 /// Onglet Distributions : saisie d'une remise et historique des versements.
 class DistributionsPage extends StatefulWidget {
@@ -374,13 +375,11 @@ class _DistributionsPageState extends State<DistributionsPage> {
         ),
       );
     }
-    return Column(children: [
-      for (final d in _historique)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _DistributionRow(distribution: d),
-        ),
-    ]);
+    return ApercuHistorique(
+      lignes: [for (final d in _historique) _DistributionRow(distribution: d)],
+      onVoirTout: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoriqueDistributionsPage())),
+    );
   }
 }
 
