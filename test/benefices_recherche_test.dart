@@ -43,5 +43,12 @@ void main() {
     expect(find.text('YEDOMON Romaric'), findsOneWidget);
     expect(find.text('Kossi Mensah'), findsNothing);
     expect(find.text('1 sur 3'), findsOneWidget);
+    expect(find.text('TOTAL PRÉLEVÉ · ${DateTime.now().year}'), findsNothing,
+        reason: 'pendant la recherche, la place va aux résultats');
+
+    await tester.tap(find.byTooltip('Effacer la recherche'));
+    await tester.pump();
+    expect(find.text('Kossi Mensah'), findsOneWidget);
+    expect(find.text('TOTAL PRÉLEVÉ · ${DateTime.now().year}'), findsOneWidget);
   });
 }

@@ -27,6 +27,15 @@ class _BeneficePageState extends State<BeneficePage> {
   String? _error;
   int _annee = _anneeCourante;
   String _recherche = '';
+  final _rechercheCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _rechercheCtrl.dispose();
+    super.dispose();
+  }
+
+  bool get _enRecherche => _recherche.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -137,7 +146,34 @@ class _BeneficePageState extends State<BeneficePage> {
               AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _charger),
           ],
         ),
-        body: RefreshIndicator(onRefresh: _charger, child: _contenu()),
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Fixée en haut : le clavier ne la cache pas et la page ne saute pas pendant la saisie.
+          if (((_data?['benefices']) as List? ?? []).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextField(
+                controller: _rechercheCtrl,
+                onChanged: (v) => setState(() => _recherche = v),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Nom ou n° de registre',
+                  prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                  suffixIcon: _enRecherche
+                      ? IconButton(
+                          tooltip: 'Effacer la recherche',
+                          icon: const Icon(Icons.close_rounded, color: AppColors.textMuted),
+                          onPressed: () {
+                            _rechercheCtrl.clear();
+                            FocusScope.of(context).unfocus();
+                            setState(() => _recherche = '');
+                          },
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          Expanded(child: RefreshIndicator(onRefresh: _charger, child: _contenu())),
+        ]),
       );
 
   Widget _contenu() {
@@ -151,7 +187,11 @@ class _BeneficePageState extends State<BeneficePage> {
     final total = _data?['total_benefices'] ?? 0;
     final nb = _data?['nb_membres'] ?? 0;
 
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+    return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+      if (!_enRecherche) ...[
       HeroCard(
         label: 'Total prélevé · $_annee',
         value: _isLoading && _data == null ? '...' : '${_fmt.format(total)} CFA',
@@ -187,16 +227,13 @@ class _BeneficePageState extends State<BeneficePage> {
         max: _anneeCourante,
         onChanged: _changerAnnee,
       ),
-      SectionLabel('Prélèvements',
+      ],
+      SectionLabel(_enRecherche ? 'Résultats' : 'Prélèvements',
           trailing: tous.isEmpty
               ? null
-              : Text(_recherche.trim().isEmpty ? '${tous.length}' : '${benefices.length} sur ${tous.length}',
+              : Text(_enRecherche ? '${benefices.length} sur ${tous.length}' : '${tous.length}',
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
-      if (tous.isNotEmpty) ...[
-        AppSearchField(hint: 'Nom ou n° de registre', onChanged: (v) => setState(() => _recherche = v)),
-        const SizedBox(height: 12),
-      ],
       if (_isLoading && _data == null)
         const Padding(
           padding: EdgeInsets.only(top: 40),
