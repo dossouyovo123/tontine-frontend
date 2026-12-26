@@ -157,10 +157,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
         showAppSnack(context,
             'Distribution de ${_fmt.format(montant)} CFA enregistrée pour ${_selectedMembre!.nom}.');
       }
-      setState(() => _selectedMembre = null);
-      _montantCtrl.clear();
-      _noteCtrl.clear();
-      _dateCtrl.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+      _viderFormulaire();
       await Future.wait([_chargerHistorique(), _chargerSoldes()]);
     } on ApiException catch (e) {
       _showErreur('Erreur serveur', e.firstError ?? e.message);
@@ -223,6 +220,19 @@ class _DistributionsPageState extends State<DistributionsPage> {
       setState(() => _dateCtrl.text = DateFormat('dd/MM/yyyy').format(picked));
     }
   }
+
+  void _viderFormulaire() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _selectedMembre = null;
+      _montantCtrl.clear();
+      _noteCtrl.clear();
+      _dateCtrl.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+    });
+  }
+
+  bool get _formulaireEntame =>
+      _selectedMembre != null || _montantCtrl.text.isNotEmpty || _noteCtrl.text.isNotEmpty;
 
   Future<void> _showMemberPicker() async {
     FocusScope.of(context).unfocus();
@@ -339,6 +349,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _noteCtrl,
+            onChanged: (_) => setState(() {}),
             textInputAction: TextInputAction.done,
             onEditingComplete: () => FocusScope.of(context).unfocus(),
             decoration: const InputDecoration(
@@ -357,6 +368,16 @@ class _DistributionsPageState extends State<DistributionsPage> {
                 : const Icon(Icons.check_rounded),
             label: Text(_isSaving ? 'Enregistrement...' : 'Enregistrer la distribution'),
           ),
+          if (_formulaireEntame && !_isSaving) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textMuted, minimumSize: const Size.fromHeight(44)),
+              onPressed: _viderFormulaire,
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('Annuler'),
+            ),
+          ],
         ]),
       ),
     );
