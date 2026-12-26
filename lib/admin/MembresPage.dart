@@ -489,11 +489,11 @@ List<String> lignesReglementAbandon(Map r) {
     'Prélèvement : ${cfa(r['prelevement'])}',
     'Distributions reçues : ${cfa(r['distributions'])}',
     if (r['perd_tout'] == true)
-      'Moins de ${cfa(kSeuilAbandonnement)} cotisés : le membre perd tout (${cfa(r['part_tontinier'])} gardés par la tontine)'
+      'Moins de ${cfa(kSeuilAbandonnement)} cotisés : le membre perd tout (${cfa(r['part_caisse'])} gardés par la caisse)'
     else ...[
-      'Reste : ${cfa(r['reste'])}, partagé en deux',
-      'Part du tontinier : ${cfa(r['part_tontinier'])}',
-      'Part rendue au membre : ${cfa(r['part_membre'])}, le ${r['a_rendre_le']}',
+      'Reste : ${cfa(r['reste'])}, partagé en trois (règlement, art. 12)',
+      'Part de la caisse (1/3) : ${cfa(r['part_caisse'])}',
+      'Part rendue au membre (2/3) : ${cfa(r['part_membre'])}, le ${r['a_rendre_le']}',
     ],
   ];
 }
