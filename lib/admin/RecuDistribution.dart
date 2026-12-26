@@ -18,19 +18,22 @@ String phraseRecu(String nom) =>
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
 
-/// Ce que la remise produit : NPI du membre, témoin et les deux signatures (PNG en data URL).
+/// Ce que la remise produit : NPI du membre, deux témoins (art. 9) et les trois signatures (PNG en data URL).
 class RecuSigne {
-  final String signature, membreNpi, temoinNom, temoinNpi, temoinSignature;
+  final String signature, membreNpi, temoinNom, temoinNpi, temoinSignature, temoin2Nom, temoin2Npi, temoin2Signature;
   const RecuSigne({
     required this.signature,
     required this.membreNpi,
     required this.temoinNom,
     required this.temoinNpi,
     required this.temoinSignature,
+    required this.temoin2Nom,
+    required this.temoin2Npi,
+    required this.temoin2Signature,
   });
 }
 
-/// Page plein écran : le membre puis le témoin signent sous la phrase du reçu ; null si on revient en arrière.
+/// Page plein écran : le membre puis les deux témoins signent sous la phrase du reçu ; null si on revient en arrière.
 Future<RecuSigne?> signerRecu(BuildContext context,
         {required String nom, required int montant, required String date}) =>
     Navigator.push<RecuSigne>(
@@ -51,9 +54,12 @@ class _SignerRecu extends StatefulWidget {
 class _SignerRecuState extends State<_SignerRecu> {
   final _signature = SignatureController();
   final _signatureTemoin = SignatureController();
+  final _signatureTemoin2 = SignatureController();
   final _npi = TextEditingController();
   final _temoinNom = TextEditingController();
   final _temoinNpi = TextEditingController();
+  final _temoin2Nom = TextEditingController();
+  final _temoin2Npi = TextEditingController();
   final _erreurs = <String, String>{};
   bool _enCours = false;
   Size _taillePad = const Size(320, 170);
@@ -62,10 +68,10 @@ class _SignerRecuState extends State<_SignerRecu> {
 
   @override
   void dispose() {
-    for (final c in [_signature, _signatureTemoin]) {
+    for (final c in [_signature, _signatureTemoin, _signatureTemoin2]) {
       c.dispose();
     }
-    for (final c in [_npi, _temoinNom, _temoinNpi]) {
+    for (final c in [_npi, _temoinNom, _temoinNpi, _temoin2Nom, _temoin2Npi]) {
       c.dispose();
     }
     super.dispose();
@@ -73,7 +79,7 @@ class _SignerRecuState extends State<_SignerRecu> {
 
   Future<void> _valider() async {
     FocusScope.of(context).unfocus();
-    final npi = _npi.text.trim(), temoinNpi = _temoinNpi.text.trim();
+    final npi = _npi.text.trim(), temoinNpi = _temoinNpi.text.trim(), temoin2Npi = _temoin2Npi.text.trim();
     final erreurs = <String, String>{
       if (!_npiValide.hasMatch(npi)) 'npi': 'Le NPI compte 10 chiffres.',
       if (_signature.isEmpty) 'signature': 'Le membre doit signer.',
@@ -83,6 +89,14 @@ class _SignerRecuState extends State<_SignerRecu> {
       else if (temoinNpi == npi)
         'temoinNpi': 'Le témoin doit être une autre personne que le membre.',
       if (_signatureTemoin.isEmpty) 'temoinSignature': 'Le témoin doit signer.',
+      if (_temoin2Nom.text.trim().isEmpty) 'temoin2Nom': 'Le nom du témoin est obligatoire.',
+      if (!_npiValide.hasMatch(temoin2Npi))
+        'temoin2Npi': 'Le NPI compte 10 chiffres.'
+      else if (temoin2Npi == npi)
+        'temoin2Npi': 'Le témoin doit être une autre personne que le membre.'
+      else if (temoin2Npi == temoinNpi)
+        'temoin2Npi': 'Les deux témoins doivent être des personnes différentes.',
+      if (_signatureTemoin2.isEmpty) 'temoin2Signature': 'Le témoin doit signer.',
     };
     setState(() => _erreurs
       ..clear()
@@ -92,6 +106,7 @@ class _SignerRecuState extends State<_SignerRecu> {
     setState(() => _enCours = true);
     final png = await _signature.versPng(_taillePad);
     final pngTemoin = await _signatureTemoin.versPng(_taillePad);
+    final pngTemoin2 = await _signatureTemoin2.versPng(_taillePad);
     if (!mounted) return;
     Navigator.pop(
         context,
@@ -101,6 +116,9 @@ class _SignerRecuState extends State<_SignerRecu> {
           temoinNom: _temoinNom.text.trim(),
           temoinNpi: temoinNpi,
           temoinSignature: pngTemoin!,
+          temoin2Nom: _temoin2Nom.text.trim(),
+          temoin2Npi: temoin2Npi,
+          temoin2Signature: pngTemoin2!,
         ));
   }
 
@@ -138,6 +156,24 @@ class _SignerRecuState extends State<_SignerRecu> {
         ],
       );
 
+  List<Widget> _temoin(String rang, TextEditingController nom, TextEditingController npi,
+          SignatureController signature, String cle) =>
+      [
+        TextField(
+          controller: nom,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+              labelText: 'Nom du $rang témoin',
+              prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
+              errorText: _erreurs['${cle}Nom']),
+        ),
+        const SizedBox(height: 12),
+        _npiChamp(npi, 'NPI du $rang témoin', '${cle}Npi', dernier: true),
+        const SizedBox(height: 8),
+        _pad(signature, 'Signature du $rang témoin', '${cle}Signature'),
+      ];
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppTopBar(
@@ -153,25 +189,17 @@ class _SignerRecuState extends State<_SignerRecu> {
             const SizedBox(height: 8),
             _pad(_signature, 'Signature du membre', 'signature'),
             const SizedBox(height: 24),
-            const Text('Témoin',
+            const Text('Témoins',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
             const SizedBox(height: 2),
-            const Text('Il répond de la remise en cas de décès du membre ou de litige.',
+            const Text(
+                'Deux témoins portant le même nom de famille que le membre (règlement, art. 9). '
+                'Ils répondent de la remise en cas de décès du membre ou de litige.',
                 style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
             const SizedBox(height: 12),
-            TextField(
-              controller: _temoinNom,
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                  labelText: 'Nom du témoin',
-                  prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
-                  errorText: _erreurs['temoinNom']),
-            ),
-            const SizedBox(height: 12),
-            _npiChamp(_temoinNpi, 'NPI du témoin', 'temoinNpi', dernier: true),
-            const SizedBox(height: 8),
-            _pad(_signatureTemoin, 'Signature du témoin', 'temoinSignature'),
+            ..._temoin('premier', _temoinNom, _temoinNpi, _signatureTemoin, 'temoin'),
+            const SizedBox(height: 20),
+            ..._temoin('second', _temoin2Nom, _temoin2Npi, _signatureTemoin2, 'temoin2'),
           ],
         ),
         bottomNavigationBar: SafeArea(
@@ -215,7 +243,7 @@ Future<void> voirRecu(BuildContext context, int distributionId) => showModalBott
         future: ApiService().getDistribution(distributionId),
         builder: (context, snap) {
           final d = snap.data;
-          // Deux signatures : le reçu peut dépasser la hauteur de l'écran.
+          // Trois signatures : le reçu peut dépasser la hauteur de l'écran.
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             child: snap.hasError
@@ -283,26 +311,27 @@ class _Recu extends StatelessWidget {
         const SizedBox(height: 6),
         Text('NPI du membre : ${d['membre_npi']}', style: const TextStyle(fontSize: 12.5, color: AppColors.text)),
       ],
-      if (d['temoin'] is Map) ...[
-        const SizedBox(height: 16),
-        Text('Témoin : ${d['temoin']['nom']} · NPI ${d['temoin']['npi']}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
-        if (d['temoin_signature'] is String) ...[
-          const SizedBox(height: 8),
-          Container(
-            height: 120,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+      for (final cle in ['temoin', 'temoin2'])
+        if (d[cle] is Map) ...[
+          const SizedBox(height: 16),
+          Text('Témoin : ${d[cle]['nom']} · NPI ${d[cle]['npi']}',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text)),
+          if (d['${cle}_signature'] is String) ...[
+            const SizedBox(height: 8),
+            Container(
+              height: 120,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.memory(base64Decode((d['${cle}_signature'] as String).substring(22)), fit: BoxFit.contain),
+              ),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.memory(base64Decode((d['temoin_signature'] as String).substring(22)), fit: BoxFit.contain),
-            ),
-          ),
+          ],
         ],
-      ],
       if ((d['note'] as String?)?.isNotEmpty ?? false) ...[
         const SizedBox(height: 12),
         Text('Note : ${d['note']}', style: const TextStyle(fontSize: 13, color: AppColors.text)),
@@ -316,7 +345,6 @@ class _Recu extends StatelessWidget {
 pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
   final nom = (d['membre']?['nom'] ?? '').toString();
   final signature = d['signature'] as String?;
-  final temoinSignature = d['temoin_signature'] as String?;
   return pw.Container(
     margin: const pw.EdgeInsets.only(top: 10),
     padding: const pw.EdgeInsets.all(12),
@@ -357,23 +385,25 @@ pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
         pw.SizedBox(height: 4),
         pw.Text('NPI du membre : ${d['membre_npi']}', style: const pw.TextStyle(fontSize: 9)),
       ],
-      if (d['temoin'] is Map) ...[
-        pw.SizedBox(height: 8),
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          if (temoinSignature != null && temoinSignature.startsWith('data:image/png;base64,'))
-            pw.Container(
-              width: 180,
-              height: 70,
-              decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
-              child: pw.Image(pw.MemoryImage(base64Decode(temoinSignature.substring(22))), fit: pw.BoxFit.contain),
+      for (final cle in ['temoin', 'temoin2'])
+        if (d[cle] is Map) ...[
+          pw.SizedBox(height: 8),
+          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+            if ((d['${cle}_signature'] as String?)?.startsWith('data:image/png;base64,') ?? false)
+              pw.Container(
+                width: 180,
+                height: 70,
+                decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
+                child: pw.Image(pw.MemoryImage(base64Decode((d['${cle}_signature'] as String).substring(22))),
+                    fit: pw.BoxFit.contain),
+              ),
+            pw.SizedBox(width: 12),
+            pw.Expanded(
+              child: pw.Text('Témoin : ${d[cle]['nom']} · NPI ${d[cle]['npi']}',
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
             ),
-          pw.SizedBox(width: 12),
-          pw.Expanded(
-            child: pw.Text('Témoin : ${d['temoin']['nom']} · NPI ${d['temoin']['npi']}',
-                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-          ),
-        ]),
-      ],
+          ]),
+        ],
     ]),
   );
 }

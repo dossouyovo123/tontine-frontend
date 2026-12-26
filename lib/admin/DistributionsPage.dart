@@ -144,6 +144,9 @@ class _DistributionsPageState extends State<DistributionsPage> {
         temoinNom: recu.temoinNom,
         temoinNpi: recu.temoinNpi,
         temoinSignature: recu.temoinSignature,
+        temoin2Nom: recu.temoin2Nom,
+        temoin2Npi: recu.temoin2Npi,
+        temoin2Signature: recu.temoin2Signature,
         note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
       );
       if (mounted) {

@@ -13,6 +13,7 @@ const int kSeuilEligibilite   = 12;
 const int kTotalSemaines      = 52;
 const int kSanctionRetard     = 300;
 const int kSanctionAbsence    = 500;
+const int kSanctionLivret     = 2000;
 
 // ── Catégories tontine ────────────────────────────────────────
 const Map<String, String> kCategorieLibelles = {
@@ -409,12 +410,16 @@ class ApiService {
     required String temoinNom,
     required String temoinNpi,
     required String temoinSignature,
+    required String temoin2Nom,
+    required String temoin2Npi,
+    required String temoin2Signature,
     String? note,
   }) async =>
       (await req('POST', '/distributions', body: {
         'membre_id': membreId, 'montant': montant, 'date_distribution': date,
         'signature': signature, 'membre_npi': membreNpi,
         'temoin_nom': temoinNom, 'temoin_npi': temoinNpi, 'temoin_signature': temoinSignature,
+        'temoin2_nom': temoin2Nom, 'temoin2_npi': temoin2Npi, 'temoin2_signature': temoin2Signature,
         if (note != null) 'note': note,
       })) as Map<String, dynamic>;
 

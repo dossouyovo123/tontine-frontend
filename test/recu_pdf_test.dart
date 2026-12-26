@@ -21,12 +21,14 @@ void main() {
           'membre_npi': '1234567890',
           'temoin': {'nom': 'Afi Dossou', 'npi': '0987654321'},
           'temoin_signature': _png,
+          'temoin2': {'nom': 'Koffi Dossou', 'npi': '1122334455'},
+          'temoin2_signature': _png,
         }),
       ));
 
     final octets = await doc.save();
 
     expect(octets.length, greaterThan(1000));
-    expect('/Subtype/Image'.allMatches(String.fromCharCodes(octets)).length, 4, reason: 'deux images (membre, témoin), chacune avec son masque de transparence');
+    expect('/Subtype/Image'.allMatches(String.fromCharCodes(octets)).length, 6, reason: 'trois images (membre, deux témoins), chacune avec son masque de transparence');
   });
 }
