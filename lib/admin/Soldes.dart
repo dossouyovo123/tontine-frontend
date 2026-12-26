@@ -14,16 +14,29 @@ import 'MembresPage.dart';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
 
-/// Cotisé, moins le prélèvement (qui revient au tontinier), face aux distributions reçues.
+/// Cotisé, moins le prélèvement (qui revient au tontinier), face aux distributions reçues,
+/// pour une tontine annuelle : chaque cycle se règle à part.
 class Solde {
   final int cotise, preleve, recu;
-  const Solde({required this.cotise, this.preleve = 0, required this.recu});
+  final int? annee;
+  const Solde({required this.cotise, this.preleve = 0, required this.recu, this.annee});
 
-  factory Solde.fromJson(Map j) => Solde(
-        cotise: (j['total_cotise_cfa'] as num?)?.toInt() ?? 0,
-        preleve: (j['total_preleve'] as num?)?.toInt() ?? 0,
-        recu: (j['total_distributions_recues'] as num?)?.toInt() ?? 0,
+  factory Solde.fromJson(Map j) {
+    // Le serveur donne le solde de l'année dans « solde » ; les anciennes réponses n'ont que les cumuls.
+    if (j['solde'] case final Map c) {
+      return Solde(
+        cotise: (c['cotise'] as num?)?.toInt() ?? 0,
+        preleve: (c['preleve'] as num?)?.toInt() ?? 0,
+        recu: (c['recu'] as num?)?.toInt() ?? 0,
+        annee: (c['annee'] as num?)?.toInt(),
       );
+    }
+    return Solde(
+      cotise: (j['total_cotise_cfa'] as num?)?.toInt() ?? 0,
+      preleve: (j['total_preleve'] as num?)?.toInt() ?? 0,
+      recu: (j['total_distributions_recues'] as num?)?.toInt() ?? 0,
+    );
+  }
 
   /// Ce qui revient au membre avant distributions.
   int get aLui => cotise - preleve;
@@ -35,7 +48,7 @@ class Solde {
   /// Part de ce qui lui revient déjà reçue, plafonnée à 1 pour la jauge.
   double get partRecue => aLui <= 0 ? (recu > 0 ? 1 : 0) : (recu / aLui).clamp(0.0, 1.0);
 
-  Solde apres(int distribution) => Solde(cotise: cotise, preleve: preleve, recu: recu + distribution);
+  Solde apres(int distribution) => Solde(cotise: cotise, preleve: preleve, recu: recu + distribution, annee: annee);
 }
 
 String libelleSolde(Solde s) => s.equilibre
@@ -83,9 +96,9 @@ class CarteSolde extends StatelessWidget {
                 color: couleur),
           ),
           const SizedBox(width: 10),
-          const Expanded(
-            child: Text('SOLDE DISTRIBUTIONS',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.textMuted)),
+          Expanded(
+            child: Text(solde.annee != null ? 'SOLDE TONTINE ${solde.annee}' : 'SOLDE DISTRIBUTIONS',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: AppColors.textMuted)),
           ),
         ]),
         const SizedBox(height: 12),
@@ -182,7 +195,7 @@ enum FiltreSolde { tous, doivent, aRendre }
 /// Tous les membres actifs : qui doit à la tontine, à qui la tontine doit, avec export PDF.
 class SoldesPage extends StatefulWidget {
   /// Remplaçable dans les tests ; par défaut, l'API.
-  final Future<Map<String, dynamic>> Function()? charger;
+  final Future<Map<String, dynamic>> Function(int annee)? charger;
   const SoldesPage({super.key, this.charger});
 
   @override
@@ -190,11 +203,18 @@ class SoldesPage extends StatefulWidget {
 }
 
 class _SoldesPageState extends State<SoldesPage> {
+  int _annee = DateTime.now().year;
   late Future<Map<String, dynamic>> _donnees = _charger();
   FiltreSolde _filtre = FiltreSolde.tous;
   String _recherche = '';
 
-  Future<Map<String, dynamic>> _charger() => (widget.charger ?? ApiService().getSoldes)();
+  Future<Map<String, dynamic>> _charger() =>
+      (widget.charger ?? (a) => ApiService().getSoldes(annee: a))(_annee);
+
+  void _changerAnnee(int annee) => setState(() {
+        _annee = annee;
+        _donnees = _charger();
+      });
 
   List<Map<String, dynamic>> _visibles(List<Map<String, dynamic>> membres) {
     final q = _recherche.trim().toLowerCase();
@@ -208,7 +228,7 @@ class _SoldesPageState extends State<SoldesPage> {
 
   Future<void> _exporter(List<Map<String, dynamic>> membres) async {
     try {
-      final octets = await pdfSoldes(membres);
+      final octets = await pdfSoldes(membres, annee: _annee);
       await Printing.sharePdf(
           bytes: octets, filename: 'soldes-${DateFormat('dd-MM-yyyy').format(DateTime.now())}.pdf');
     } catch (e) {
@@ -232,7 +252,7 @@ class _SoldesPageState extends State<SoldesPage> {
             builder: (context, snap) {
               if (snap.hasError) {
                 return Column(children: [
-                  const _Bandeau(enChargement: false),
+                  _Bandeau(enChargement: false, annee: _annee, onAnnee: _changerAnnee),
                   Expanded(
                     child: EmptyState(
                       icon: Icons.cloud_off_outlined,
@@ -259,6 +279,8 @@ class _SoldesPageState extends State<SoldesPage> {
                     duMembres: (data?['total_credit_vers_mbr'] as num?)?.toInt() ?? 0,
                     nbDebiteurs: membres.where((m) => Solde.fromJson(m).doitALaTontine).length,
                     onExporter: data == null ? null : () => _exporter(membres),
+                    annee: _annee,
+                    onAnnee: _changerAnnee,
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
@@ -310,10 +332,13 @@ class _SoldesPageState extends State<SoldesPage> {
 
 class _Bandeau extends StatelessWidget {
   final bool enChargement;
-  final int duTontine, duMembres, nbDebiteurs;
+  final int duTontine, duMembres, nbDebiteurs, annee;
   final VoidCallback? onExporter;
+  final ValueChanged<int> onAnnee;
   const _Bandeau({
     required this.enChargement,
+    required this.annee,
+    required this.onAnnee,
     this.duTontine = 0,
     this.duMembres = 0,
     this.nbDebiteurs = 0,
@@ -344,7 +369,27 @@ class _Bandeau extends StatelessWidget {
             ),
             AppBarAction(icon: Icons.picture_as_pdf_rounded, tooltip: 'Exporter en PDF', onPressed: onExporter),
           ]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          // Chaque tontine annuelle se règle à part : on choisit l'année.
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton(
+                tooltip: 'Année précédente',
+                onPressed: () => onAnnee(annee - 1),
+                icon: const Icon(Icons.chevron_left_rounded, color: Colors.white),
+              ),
+              Text('Tontine $annee',
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+              IconButton(
+                tooltip: 'Année suivante',
+                onPressed: annee >= DateTime.now().year ? null : () => onAnnee(annee + 1),
+                icon: Icon(Icons.chevron_right_rounded,
+                    color: annee >= DateTime.now().year ? Colors.white24 : Colors.white),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 10),
           Padding(padding: const EdgeInsets.only(left: 16), child: Row(children: [
             Expanded(
               child: _Verre(
@@ -456,11 +501,11 @@ class _LigneSolde extends StatelessWidget {
 
 /// Ligne « solde » de la fiche PDF d'un membre.
 String texteSoldePdf(Solde s) =>
-    'Solde distributions : cotisé ${_fmt.format(s.cotise)} CFA, prélevé ${_fmt.format(s.preleve)} CFA, '
+    '${s.annee != null ? 'Solde tontine ${s.annee}' : 'Solde distributions'} : cotisé ${_fmt.format(s.cotise)} CFA, prélevé ${_fmt.format(s.preleve)} CFA, '
     'reçu ${_fmt.format(s.recu)} CFA. ${libelleSolde(s).replaceAll(' F', ' CFA')}.';
 
 /// PDF de tous les soldes : totaux puis tableau, débiteurs en premier.
-Future<Uint8List> pdfSoldes(List<Map<String, dynamic>> membres) async {
+Future<Uint8List> pdfSoldes(List<Map<String, dynamic>> membres, {int? annee}) async {
   final doc = pw.Document();
   final soldes = [for (final m in membres) (m: m, s: Solde.fromJson(m))]
     ..sort((a, b) => a.s.net.compareTo(b.s.net));
@@ -483,7 +528,7 @@ Future<Uint8List> pdfSoldes(List<Map<String, dynamic>> membres) async {
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(28),
     build: (_) => [
-      pw.Text('SOLDES DES MEMBRES', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+      pw.Text(annee != null ? 'SOLDES DES MEMBRES · TONTINE $annee' : 'SOLDES DES MEMBRES', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
       pw.Text('Cotisé, moins le prélèvement, face aux distributions reçues · ${DateFormat('dd/MM/yyyy à HH:mm').format(DateTime.now())}',
           style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
       pw.SizedBox(height: 14),

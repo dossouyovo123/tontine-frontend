@@ -428,8 +428,9 @@ class ApiService {
       })) as Map<String, dynamic>;
 
   /// Cotisé face aux distributions reçues, pour chaque membre actif, avec les totaux.
-  Future<Map<String, dynamic>> getSoldes() async =>
-      (await req('GET', '/distributions/soldes')) as Map<String, dynamic>;
+  Future<Map<String, dynamic>> getSoldes({int? annee}) async =>
+      (await req('GET', annee != null ? '/distributions/soldes?annee=$annee' : '/distributions/soldes'))
+          as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> getDistribution(int id) async =>
       (await req('GET', '/distributions/$id')) as Map<String, dynamic>;
