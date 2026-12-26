@@ -23,4 +23,11 @@ void main() {
     expect(alerteDistribution(s, 40000, 'Kossi'),
         'Après cette distribution, Kossi devra ${_f(10000)} F à la tontine.');
   });
+
+  test('le prélèvement revient au tontinier : il est retiré du solde', () {
+    final s = Solde.fromJson({'total_cotise_cfa': 12000, 'total_preleve': 12000, 'total_distributions_recues': 10000});
+    expect(libelleSolde(s), 'Doit ${_f(10000)} F à la tontine');
+    expect(texteSoldePdf(s),
+        'Solde distributions : cotisé ${_f(12000)} CFA, prélevé ${_f(12000)} CFA, reçu ${_f(10000)} CFA. Doit ${_f(10000)} CFA à la tontine.');
+  });
 }

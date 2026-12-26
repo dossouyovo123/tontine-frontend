@@ -14,25 +14,28 @@ import 'MembresPage.dart';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
 
-/// Cotisé face aux distributions reçues : l'écart dit qui doit à qui.
+/// Cotisé, moins le prélèvement (qui revient au tontinier), face aux distributions reçues.
 class Solde {
-  final int cotise, recu;
-  const Solde({required this.cotise, required this.recu});
+  final int cotise, preleve, recu;
+  const Solde({required this.cotise, this.preleve = 0, required this.recu});
 
   factory Solde.fromJson(Map j) => Solde(
         cotise: (j['total_cotise_cfa'] as num?)?.toInt() ?? 0,
+        preleve: (j['total_preleve'] as num?)?.toInt() ?? 0,
         recu: (j['total_distributions_recues'] as num?)?.toInt() ?? 0,
       );
 
-  int get net => cotise - recu;
+  /// Ce qui revient au membre avant distributions.
+  int get aLui => cotise - preleve;
+  int get net => aLui - recu;
   int get ecart => net.abs();
-  bool get doitALaTontine => recu > cotise;
-  bool get equilibre => recu == cotise;
+  bool get doitALaTontine => net < 0;
+  bool get equilibre => net == 0;
 
-  /// Part du cotisé déjà reçue, plafonnée à 1 pour la jauge.
-  double get partRecue => cotise == 0 ? (recu > 0 ? 1 : 0) : (recu / cotise).clamp(0.0, 1.0);
+  /// Part de ce qui lui revient déjà reçue, plafonnée à 1 pour la jauge.
+  double get partRecue => aLui <= 0 ? (recu > 0 ? 1 : 0) : (recu / aLui).clamp(0.0, 1.0);
 
-  Solde apres(int distribution) => Solde(cotise: cotise, recu: recu + distribution);
+  Solde apres(int distribution) => Solde(cotise: cotise, preleve: preleve, recu: recu + distribution);
 }
 
 String libelleSolde(Solde s) => s.equilibre
@@ -93,6 +96,8 @@ class CarteSolde extends StatelessWidget {
         const SizedBox(height: 12),
         Row(children: [
           Expanded(child: _Chiffre(libelle: 'Cotisé', valeur: solde.cotise, couleur: AppColors.navy)),
+          Container(width: 1, height: 30, color: AppColors.border),
+          Expanded(child: _Chiffre(libelle: 'Prélevé', valeur: solde.preleve, couleur: AppColors.textMuted, aDroite: true)),
           Container(width: 1, height: 30, color: AppColors.border),
           Expanded(child: _Chiffre(libelle: 'Reçu', valeur: solde.recu, couleur: AppColors.gold, aDroite: true)),
         ]),
@@ -162,8 +167,12 @@ class _Chiffre extends StatelessWidget {
             Text(libelle, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ]),
           const SizedBox(height: 3),
-          Text('${_fmt.format(valeur)} F',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('${_fmt.format(valeur)} F',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+          ),
         ]),
       );
 }
@@ -329,7 +338,7 @@ class _Bandeau extends StatelessWidget {
             const Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Soldes', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-                Text('Cotisé face aux distributions reçues',
+                Text('Cotisé, moins le prélèvement, face aux distributions',
                     style: TextStyle(color: Colors.white70, fontSize: 12.5)),
               ]),
             ),
@@ -424,7 +433,7 @@ class _LigneSolde extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.text)),
             const SizedBox(height: 2),
-            Text('Cotisé ${_fmt.format(s.cotise)} · Reçu ${_fmt.format(s.recu)}',
+            Text('Cotisé ${_fmt.format(s.cotise)} · Prélevé ${_fmt.format(s.preleve)} · Reçu ${_fmt.format(s.recu)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
@@ -447,7 +456,8 @@ class _LigneSolde extends StatelessWidget {
 
 /// Ligne « solde » de la fiche PDF d'un membre.
 String texteSoldePdf(Solde s) =>
-    'Solde distributions : cotisé ${_fmt.format(s.cotise)} CFA, reçu ${_fmt.format(s.recu)} CFA. ${libelleSolde(s).replaceAll(' F', ' CFA')}.';
+    'Solde distributions : cotisé ${_fmt.format(s.cotise)} CFA, prélevé ${_fmt.format(s.preleve)} CFA, '
+    'reçu ${_fmt.format(s.recu)} CFA. ${libelleSolde(s).replaceAll(' F', ' CFA')}.';
 
 /// PDF de tous les soldes : totaux puis tableau, débiteurs en premier.
 Future<Uint8List> pdfSoldes(List<Map<String, dynamic>> membres) async {
@@ -474,7 +484,7 @@ Future<Uint8List> pdfSoldes(List<Map<String, dynamic>> membres) async {
     margin: const pw.EdgeInsets.all(28),
     build: (_) => [
       pw.Text('SOLDES DES MEMBRES', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-      pw.Text('Cotisé face aux distributions reçues · ${DateFormat('dd/MM/yyyy à HH:mm').format(DateTime.now())}',
+      pw.Text('Cotisé, moins le prélèvement, face aux distributions reçues · ${DateFormat('dd/MM/yyyy à HH:mm').format(DateTime.now())}',
           style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
       pw.SizedBox(height: 14),
       pw.Row(children: [
@@ -484,17 +494,23 @@ Future<Uint8List> pdfSoldes(List<Map<String, dynamic>> membres) async {
       ]),
       pw.SizedBox(height: 14),
       pw.TableHelper.fromTextArray(
-        headers: ['N°', 'Membre', 'Cotisé', 'Reçu', 'Solde'],
+        headers: ['N°', 'Membre', 'Cotisé', 'Prélevé', 'Reçu', 'Solde'],
         headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
         headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFF12305A)),
         cellStyle: const pw.TextStyle(fontSize: 9),
-        cellAlignments: {2: pw.Alignment.centerRight, 3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight},
+        cellAlignments: {
+          2: pw.Alignment.centerRight,
+          3: pw.Alignment.centerRight,
+          4: pw.Alignment.centerRight,
+          5: pw.Alignment.centerRight,
+        },
         data: [
           for (final x in soldes)
             [
               '${x.m['num_registre'] ?? ''}',
               '${x.m['nom'] ?? ''}',
               _fmt.format(x.s.cotise),
+              _fmt.format(x.s.preleve),
               _fmt.format(x.s.recu),
               x.s.equilibre
                   ? 'équilibré'
