@@ -112,7 +112,7 @@ class ApercuHistorique extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final l in lignes.take(nombre)) Padding(padding: const EdgeInsets.only(bottom: 10), child: l),
-        if (lignes.length > nombre)
+        if (lignes.isNotEmpty)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: onVoirTout,
@@ -576,16 +576,20 @@ Future<T?> showFormSheet<T>({
       ),
     );
 
-/// Message bref en haut d'écran, au-dessus des feuilles, dialogues et du clavier.
-void showAppSnack(BuildContext context, String message, {bool error = false}) {
+/// Notification en haut d'écran, au-dessus des feuilles, dialogues et du clavier.
+/// Une seule à la fois ; [actionLabel] ajoute un bouton (ex. « Annuler »).
+void showAppSnack(BuildContext context, String message,
+    {bool error = false, String? actionLabel, VoidCallback? onAction}) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
-  _toastActif?.remove();
+  if (_toastActif?.mounted ?? false) _toastActif!.remove();
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => _Toast(
       message: message,
       error: error,
+      actionLabel: actionLabel,
+      onAction: onAction,
       onDone: () {
         if (_toastActif == entry) _toastActif = null;
         if (entry.mounted) entry.remove();
@@ -601,61 +605,126 @@ OverlayEntry? _toastActif;
 class _Toast extends StatefulWidget {
   final String message;
   final bool error;
+  final String? actionLabel;
+  final VoidCallback? onAction;
   final VoidCallback onDone;
-  const _Toast({required this.message, required this.error, required this.onDone});
+  const _Toast(
+      {required this.message, required this.error, this.actionLabel, this.onAction, required this.onDone});
 
   @override
   State<_Toast> createState() => _ToastState();
 }
 
-class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 220))..forward();
+class _ToastState extends State<_Toast> with TickerProviderStateMixin {
+  late final AnimationController _entree =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 260))..forward();
+  // Sert à la fois de minuteur et de barre de progression ; la fermeture suit sa fin.
+  late final AnimationController _vie = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.error || widget.actionLabel != null ? 4500 : 3000));
+  bool _ferme = false;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration(milliseconds: widget.error ? 4000 : 2600), _fermer);
+    _vie.forward().whenComplete(_fermer);
   }
 
   Future<void> _fermer() async {
-    if (!mounted) return;
-    await _ctrl.reverse();
+    if (_ferme || !mounted) return;
+    _ferme = true;
+    await _entree.reverse();
     widget.onDone();
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _entree.dispose();
+    _vie.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => Positioned(
-        top: MediaQuery.of(context).padding.top + 10,
-        left: 14,
-        right: 14,
-        child: FadeTransition(
-          opacity: _ctrl,
-          child: SlideTransition(
-            position: Tween(begin: const Offset(0, -0.4), end: Offset.zero)
-                .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut)),
-            child: Material(
-              color: widget.error ? AppColors.danger : AppColors.navyDark,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: _fermer,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Row(children: [
-                    Icon(widget.error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
-                        color: widget.error ? Colors.white : AppColors.gold, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(widget.message,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500)),
+  Widget build(BuildContext context) {
+    final couleur = widget.error ? AppColors.danger : AppColors.success;
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 10,
+      left: 14,
+      right: 14,
+      child: FadeTransition(
+        opacity: _entree,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, -0.5), end: Offset.zero)
+              .animate(CurvedAnimation(parent: _entree, curve: Curves.easeOutCubic)),
+          child: Dismissible(
+            key: const ValueKey('toast'),
+            direction: DismissDirection.up,
+            onDismissed: (_) {
+              _ferme = true;
+              widget.onDone();
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(color: AppColors.navyDark.withValues(alpha: 0.14), blurRadius: 28, offset: const Offset(0, 12)),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: _fermer,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 8, 12),
+                      child: Row(children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(color: couleur.withValues(alpha: 0.12), shape: BoxShape.circle),
+                          child: Icon(widget.error ? Icons.priority_high_rounded : Icons.check_rounded,
+                              color: couleur, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                            Text(widget.error ? 'Opération impossible' : 'C\'est fait',
+                                style: const TextStyle(color: AppColors.text, fontSize: 14.5, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text(widget.message,
+                                style: const TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.35)),
+                          ]),
+                        ),
+                        if (widget.actionLabel != null)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                                foregroundColor: AppColors.navy,
+                                textStyle: const TextStyle(fontWeight: FontWeight.w700)),
+                            onPressed: () {
+                              widget.onAction?.call();
+                              _fermer();
+                            },
+                            child: Text(widget.actionLabel!),
+                          )
+                        else
+                          IconButton(
+                            onPressed: _fermer,
+                            tooltip: 'Fermer',
+                            icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textMuted),
+                          ),
+                      ]),
+                    ),
+                    AnimatedBuilder(
+                      animation: _vie,
+                      builder: (_, _) => LinearProgressIndicator(
+                        value: 1 - _vie.value,
+                        minHeight: 3,
+                        backgroundColor: Colors.transparent,
+                        valueColor: AlwaysStoppedAnimation(couleur.withValues(alpha: 0.55)),
+                      ),
                     ),
                   ]),
                 ),
@@ -663,7 +732,9 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Copie un texte et confirme par un message.

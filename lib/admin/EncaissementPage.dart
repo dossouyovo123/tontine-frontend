@@ -238,17 +238,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
 
   void _snackAnnulable(String msg, VoidCallback annuler) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Row(children: [
-          const Icon(Icons.check_circle_outline_rounded, color: Colors.white, size: 18),
-          const SizedBox(width: 10),
-          Expanded(child: Text(msg)),
-        ]),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(label: 'ANNULER', textColor: AppColors.gold, onPressed: annuler),
-      ));
+    showAppSnack(context, msg, actionLabel: 'Annuler', onAction: annuler);
   }
 
   // Interface

@@ -24,10 +24,10 @@ void main() {
     expect(ouvert, isTrue);
   });
 
-  testWidgets('pas de bouton quand tout tient dans l\'aperçu', (tester) async {
+  testWidgets('le lien vers l\'historique reste visible même avec peu de lignes', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: ApercuHistorique(lignes: const [Text('a'), Text('b')], onVoirTout: () {})),
     ));
-    expect(find.textContaining('Voir tout'), findsNothing);
+    expect(find.text('Voir tout l\'historique (2)'), findsOneWidget);
   });
 }
