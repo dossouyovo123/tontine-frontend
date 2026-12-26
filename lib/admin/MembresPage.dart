@@ -254,12 +254,9 @@ class _MembresPageState extends State<MembresPage> {
             body: RefreshIndicator(
               onRefresh: store.chargerMembres,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
-                // Le secondaire ne voit pas le total financier de la tontine.
                 HeroCard(
-                  label: ApiService().estPrincipal ? 'Total cotisé' : 'Membres inscrits',
-                  value: ApiService().estPrincipal
-                      ? '${_fmt.format(totalCotise)} CFA'
-                      : '${store.membres.length}',
+                  label: 'Total cotisé',
+                  value: '${_fmt.format(totalCotise)} CFA',
                   icon: Icons.account_balance_outlined,
                   footer: Row(children: [
                     _HeroStat(value: '$nbActifs', label: 'Actifs'),
@@ -661,8 +658,8 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
 
     final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
     final totalSanctions = _sanctions.where(sanctionComptee).fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
-    // Les images de signature ne sont servies qu'au principal, distribution par distribution.
-    final recus = (type == 'complet' || type == 'distributions') && ApiService().estPrincipal
+    // Les images de signature sont servies distribution par distribution.
+    final recus = (type == 'complet' || type == 'distributions')
         ? await Future.wait(_distributions
             .where((d) => d['signee'] == true && d['id'] is int)
             .map((d) => ApiService()
@@ -1311,7 +1308,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                             pill: d['signee'] == true
                                 ? const StatusPill(label: 'Signée', color: AppColors.success)
                                 : const StatusPill(label: 'Non signée', color: AppColors.warning),
-                            onTap: ApiService().estPrincipal && d['id'] is int
+                            onTap: d['id'] is int
                                 ? () => voirRecu(context, d['id'] as int)
                                 : null,
                           ),

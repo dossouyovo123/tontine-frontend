@@ -190,8 +190,10 @@ class _SanctionsPageState extends State<SanctionsPage> {
                   icon: Icons.hourglass_empty_rounded,
                   color: AppColors.warning),
             ]),
-            const SectionLabel('Appliquer une sanction'),
-            _buildFormulaire(),
+            if (ApiService().estPrincipal) ...[
+              const SectionLabel('Appliquer une sanction'),
+              _buildFormulaire(),
+            ],
             SectionLabel('Historique',
                 trailing: Text('${_sanctions.length}',
                     style: const TextStyle(
@@ -305,7 +307,9 @@ class _SanctionsPageState extends State<SanctionsPage> {
           padding: const EdgeInsets.only(bottom: 10),
           child: _SanctionRow(
             sanction: s,
-            onMarquerPaye: s['statut'] == 'paye' || s['etat'] == 'annulee' ? null : () => _marquerPaye(s),
+            onMarquerPaye: !ApiService().estPrincipal || s['statut'] == 'paye' || s['etat'] == 'annulee'
+                ? null
+                : () => _marquerPaye(s),
           ),
         ),
     ]);

@@ -149,7 +149,7 @@ class _BeneficePageState extends State<BeneficePage> {
         caption: '$nb membre${nb == 1 ? '' : 's'} prélevé${nb == 1 ? '' : 's'}',
         icon: Icons.account_balance_outlined,
         // Depuis 2026 le prélèvement se fait au premier paiement : le calcul manuel ne sert plus.
-        footer: _annee == _anneeCourante && _annee < kPremierCycleAuto
+        footer: ApiService().estPrincipal && _annee == _anneeCourante && _annee < kPremierCycleAuto
             ? SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(

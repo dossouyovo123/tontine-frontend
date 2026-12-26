@@ -257,8 +257,11 @@ class _DistributionsPageState extends State<DistributionsPage> {
                   : '${_historique.length} distribution${_historique.length > 1 ? 's' : ''} enregistrée${_historique.length > 1 ? 's' : ''}',
               icon: Icons.account_balance_wallet_outlined,
             ),
-            const SectionLabel('Nouvelle distribution'),
-            _buildFormCard(),
+            // Le second admin consulte ; seul le principal sort de l'argent.
+            if (ApiService().estPrincipal) ...[
+              const SectionLabel('Nouvelle distribution'),
+              _buildFormCard(),
+            ],
             SectionLabel('Historique',
                 trailing: Text('${_historique.length}',
                     style: const TextStyle(

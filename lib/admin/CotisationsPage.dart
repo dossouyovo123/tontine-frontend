@@ -630,8 +630,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
                                 color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
                           ),
                         ),
-                        // Total global réservé au principal.
-                        if (ApiService().estPrincipal) Text(
+                        Text(
                           '${_fmt.format(_membres.fold(0, (s, m) => s + m.totalCotiseCfa))} F',
                           style: const TextStyle(
                               color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),

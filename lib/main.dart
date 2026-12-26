@@ -108,28 +108,18 @@ class _MainNavigationState extends State<MainNavigation> {
     });
   }
 
-  // Le secondaire n'a que l'encaissement, les membres et son profil.
-  late final bool _principal = ApiService().estPrincipal;
+  // Mêmes onglets pour tous : le second admin consulte, seules les actions restent au principal.
+  late final List<Widget> _pages = [
+    DashboardPage(onOuvrirOnglet: (i) => setState(() => _currentIndex = i)),
+    const MembresPage(), const EncaissementPage(), const DistributionsPage(), const AdminMoreMenu(),
+  ];
 
-  late final List<Widget> _pages = _principal
-      ? [
-          DashboardPage(onOuvrirOnglet: (i) => setState(() => _currentIndex = i)),
-          const MembresPage(), const EncaissementPage(), const DistributionsPage(), const AdminMoreMenu(),
-        ]
-      : const [EncaissementPage(), MembresPage(), AdminMoreMenu()];
-
-  static const _itemsPrincipal = <NavItem>[
+  static const _items = <NavItem>[
     NavItem(Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Accueil'),
     NavItem(Icons.groups_outlined, Icons.groups_rounded, 'Membres'),
     NavItem(Icons.payments_outlined, Icons.payments_rounded, 'Encaisser'),
     NavItem(Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Distributions'),
     NavItem(Icons.grid_view_outlined, Icons.grid_view_rounded, 'Plus'),
-  ];
-
-  static const _itemsSecondaire = <NavItem>[
-    NavItem(Icons.payments_outlined, Icons.payments_rounded, 'Encaisser'),
-    NavItem(Icons.groups_outlined, Icons.groups_rounded, 'Membres'),
-    NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Compte'),
   ];
 
   @override
@@ -138,7 +128,7 @@ class _MainNavigationState extends State<MainNavigation> {
     bottomNavigationBar: FloatingNavBar(
       currentIndex: _currentIndex,
       onTap: (i) => setState(() => _currentIndex = i),
-      items: _principal ? _itemsPrincipal : _itemsSecondaire,
+      items: _items,
     ),
   );
 }
@@ -162,9 +152,9 @@ class AdminMoreMenu extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (principal) ...[
-              const SectionLabel('Pilotage'),
-              TileGroup(children: [
+            const SectionLabel('Pilotage'),
+            TileGroup(children: [
+              if (principal) ...[
                 ActionTile(
                     icon: Icons.point_of_sale_rounded,
                     color: AppColors.success,
@@ -176,21 +166,24 @@ class AdminMoreMenu extends StatelessWidget {
                     title: 'Administrateurs',
                     subtitle: 'Comptes, rôles et accès',
                     onTap: () => _ouvrir(context, const AdminsPage())),
-                ActionTile(
-                    icon: Icons.account_balance_rounded,
-                    color: AppColors.gold,
-                    title: 'Soldes des membres',
-                    subtitle: 'Qui doit à la tontine, à qui elle doit',
-                    onTap: () => _ouvrir(context, const SoldesPage())),
+              ],
+              ActionTile(
+                  icon: Icons.account_balance_rounded,
+                  color: AppColors.gold,
+                  title: 'Soldes des membres',
+                  subtitle: 'Qui doit à la tontine, à qui elle doit',
+                  onTap: () => _ouvrir(context, const SoldesPage())),
+              if (principal)
                 ActionTile(
                     icon: Icons.fact_check_rounded,
                     color: AppColors.navyLight,
                     title: "Journal d'audit",
                     subtitle: 'Qui a fait quoi, et quand',
                     onTap: () => _ouvrir(context, const AuditPage())),
-              ]),
-              const SectionLabel('Opérations'),
-              TileGroup(children: [
+            ]),
+            const SectionLabel('Opérations'),
+            TileGroup(children: [
+              if (principal) ...[
                 ActionTile(
                     icon: Icons.gavel_rounded,
                     color: const Color(0xFF5B3E8A),
@@ -203,35 +196,35 @@ class AdminMoreMenu extends StatelessWidget {
                     title: 'Dépenses',
                     subtitle: 'Enregistrer et suivre les dépenses',
                     onTap: () => _ouvrir(context, const DepensesGestionPage())),
-                ActionTile(
-                    icon: Icons.workspace_premium_rounded,
-                    color: AppColors.warning,
-                    title: 'Bénéfices',
-                    subtitle: 'Prélèvements par cycle',
-                    onTap: () => _ouvrir(context, const BeneficePage())),
-              ]),
-              const SectionLabel('Historiques'),
-              TileGroup(children: [
-                ActionTile(
-                    icon: Icons.account_balance_wallet_rounded,
-                    color: AppColors.navyLight,
-                    title: 'Distributions',
-                    subtitle: 'Reçus et montants versés',
-                    onTap: () => _ouvrir(context, const HistoriqueDistributionsPage())),
-                ActionTile(
-                    icon: Icons.assignment_late_rounded,
-                    color: const Color(0xFF5B3E8A),
-                    title: 'Sanctions',
-                    subtitle: 'Amendes payées et impayées',
-                    onTap: () => _ouvrir(context, const HistoriqueSanctionsPage())),
-                ActionTile(
-                    icon: Icons.receipt_rounded,
-                    color: AppColors.danger,
-                    title: 'Dépenses',
-                    subtitle: 'Toutes les dépenses enregistrées',
-                    onTap: () => _ouvrir(context, const HistoriqueDepensesPage())),
-              ]),
-            ],
+              ],
+              ActionTile(
+                  icon: Icons.workspace_premium_rounded,
+                  color: AppColors.warning,
+                  title: 'Bénéfices',
+                  subtitle: 'Prélèvements par cycle',
+                  onTap: () => _ouvrir(context, const BeneficePage())),
+            ]),
+            const SectionLabel('Historiques'),
+            TileGroup(children: [
+              ActionTile(
+                  icon: Icons.account_balance_wallet_rounded,
+                  color: AppColors.navyLight,
+                  title: 'Distributions',
+                  subtitle: 'Reçus et montants versés',
+                  onTap: () => _ouvrir(context, const HistoriqueDistributionsPage())),
+              ActionTile(
+                  icon: Icons.assignment_late_rounded,
+                  color: const Color(0xFF5B3E8A),
+                  title: 'Sanctions',
+                  subtitle: 'Amendes payées et impayées',
+                  onTap: () => _ouvrir(context, const HistoriqueSanctionsPage())),
+              ActionTile(
+                  icon: Icons.receipt_rounded,
+                  color: AppColors.danger,
+                  title: 'Dépenses',
+                  subtitle: 'Toutes les dépenses enregistrées',
+                  onTap: () => _ouvrir(context, const HistoriqueDepensesPage())),
+            ]),
             const SectionLabel('Mon compte'),
             TileGroup(children: [
               if (!principal)

@@ -361,23 +361,25 @@ class _HistoriqueDepensesPageState extends State<HistoriqueDepensesPage> {
                   _voirImage(imageUrl);
                 },
               ),
-            ActionTile(
-              icon: Icons.edit_outlined,
-              title: 'Modifier',
-              onTap: () {
-                Navigator.pop(ctx);
-                _modifier(d);
-              },
-            ),
-            ActionTile(
-              icon: Icons.delete_outline_rounded,
-              title: 'Supprimer',
-              color: AppColors.danger,
-              onTap: () {
-                Navigator.pop(ctx);
-                _supprimer(d);
-              },
-            ),
+            if (ApiService().estPrincipal) ...[
+              ActionTile(
+                icon: Icons.edit_outlined,
+                title: 'Modifier',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _modifier(d);
+                },
+              ),
+              ActionTile(
+                icon: Icons.delete_outline_rounded,
+                title: 'Supprimer',
+                color: AppColors.danger,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _supprimer(d);
+                },
+              ),
+            ],
           ]),
         ]),
       ),
