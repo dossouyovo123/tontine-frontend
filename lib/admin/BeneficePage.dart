@@ -3,10 +3,12 @@ import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
+import 'choix_membre.dart';
 
 /// Bénéfices de l'année : prélèvement d'une mise par membre.
 class BeneficePage extends StatefulWidget {
-  const BeneficePage({super.key});
+  final Future<Map<String, dynamic>> Function(int annee)? charger;
+  const BeneficePage({super.key, this.charger});
   @override
   State<BeneficePage> createState() => _BeneficePageState();
 }
@@ -24,6 +26,7 @@ class _BeneficePageState extends State<BeneficePage> {
   bool _isCalculating = false;
   String? _error;
   int _annee = _anneeCourante;
+  String _recherche = '';
 
   @override
   void initState() {
@@ -34,7 +37,7 @@ class _BeneficePageState extends State<BeneficePage> {
   Future<void> _charger() async {
     setState(() { _isLoading = true; _error = null; });
     try {
-      final res = await ApiService().getBenefices(annee: _annee);
+      final res = await (widget.charger ?? (a) => ApiService().getBenefices(annee: a))(_annee);
       setState(() => _data = res);
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -138,7 +141,13 @@ class _BeneficePageState extends State<BeneficePage> {
       );
 
   Widget _contenu() {
-    final benefices = ((_data?['benefices']) as List? ?? []).cast<Map<String, dynamic>>();
+    final tous = ((_data?['benefices']) as List? ?? []).cast<Map<String, dynamic>>();
+    final benefices = [
+      for (final b in tous)
+        if (correspondRecherche(
+            (b['membre']?['nom'] ?? '').toString(), b['membre']?['num_registre'] as int?, _recherche))
+          b,
+    ];
     final total = _data?['total_benefices'] ?? 0;
     final nb = _data?['nb_membres'] ?? 0;
 
@@ -179,11 +188,15 @@ class _BeneficePageState extends State<BeneficePage> {
         onChanged: _changerAnnee,
       ),
       SectionLabel('Prélèvements',
-          trailing: benefices.isEmpty
+          trailing: tous.isEmpty
               ? null
-              : Text('${benefices.length}',
+              : Text(_recherche.trim().isEmpty ? '${tous.length}' : '${benefices.length} sur ${tous.length}',
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600))),
+      if (tous.isNotEmpty) ...[
+        AppSearchField(hint: 'Nom ou n° de registre', onChanged: (v) => setState(() => _recherche = v)),
+        const SizedBox(height: 12),
+      ],
       if (_isLoading && _data == null)
         const Padding(
           padding: EdgeInsets.only(top: 40),
@@ -198,6 +211,10 @@ class _BeneficePageState extends State<BeneficePage> {
             actionLabel: 'Réessayer',
             onAction: _charger,
           ),
+        )
+      else if (tous.isNotEmpty && benefices.isEmpty)
+        const AppCard(
+          child: EmptyState(icon: Icons.search_off_rounded, title: 'Aucun membre trouvé'),
         )
       else if (benefices.isEmpty)
         AppCard(

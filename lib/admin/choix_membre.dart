@@ -16,15 +16,23 @@ String _normaliser(String s) {
   return b.toString();
 }
 
+/// Vrai si chaque mot cherché apparaît dans le nom (sans accents, dans n'importe quel ordre)
+/// ou est le début du n° de registre.
+bool correspondRecherche(String nom, int? registre, String requete) {
+  final n = _normaliser(nom), r = registre?.toString() ?? '';
+  return _normaliser(requete)
+      .split(RegExp(r'\s+'))
+      .where((m) => m.isNotEmpty)
+      .every((mot) => n.contains(mot) || (r.isNotEmpty && r.startsWith(mot)));
+}
+
 /// Membres actifs (non abandonnés), triés par nom : seuls concernés par une distribution ou une sanction.
-/// Chaque mot cherché doit apparaître dans le nom (sans accents, dans n'importe quel ordre)
-/// ou être le début du n° de registre ; un n° de registre exact passe en premier.
+/// Un n° de registre exact passe en premier.
 List<Membre> rechercherMembresActifs(Iterable<Membre> membres, String requete) {
   final mots = _normaliser(requete).split(RegExp(r'\s+')).where((m) => m.isNotEmpty).toList();
-  final trouves = membres.where((m) => m.isActive && !m.aAbandonne).where((m) {
-    final nom = _normaliser(m.nom), registre = '${m.numRegistre}';
-    return mots.every((mot) => nom.contains(mot) || registre.startsWith(mot));
-  }).toList()
+  final trouves = membres
+      .where((m) => m.isActive && !m.aAbandonne && correspondRecherche(m.nom, m.numRegistre, requete))
+      .toList()
     ..sort((a, b) => _normaliser(a.nom).compareTo(_normaliser(b.nom)));
   final exact = trouves.indexWhere((m) => mots.length == 1 && '${m.numRegistre}' == mots.first);
   if (exact > 0) trouves.insert(0, trouves.removeAt(exact));
