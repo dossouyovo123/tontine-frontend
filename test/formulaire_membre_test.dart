@@ -59,4 +59,16 @@ void main() {
 
     expect(find.text('Inscrire le membre').hitTestable(), findsOneWidget);
   });
+
+  testWidgets('on choisit le paiement par semaine ou par mois', (tester) async {
+    await monter(tester);
+
+    expect(find.text('Par semaine'), findsOneWidget);
+    await tester.ensureVisible(find.text('Par mois'));
+    await tester.tap(find.text('Par mois'));
+    await tester.pump();
+
+    expect(find.text('Paie chaque mois la mise × le nombre de samedis du mois (4 ou 5), au plus tard le dernier samedi.'),
+        findsOneWidget);
+  });
 }

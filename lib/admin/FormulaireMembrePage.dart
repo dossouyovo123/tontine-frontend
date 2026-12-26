@@ -27,6 +27,7 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
 
   late TontineModel? _tontine = widget.membre?.tontine;
   late String? _categorie = widget.membre?.tontine?.categorie;
+  late String _frequence = widget.membre?.frequence ?? 'hebdo';
   final _erreurs = <String, String>{};
   bool _enCours = false;
 
@@ -67,6 +68,7 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
       'adresse': _adresse.text.trim(),
       'profession': _profession.text.trim(),
       if (_tontine != null) 'tontine_id': _tontine!.id,
+      'frequence': _frequence,
     };
     setState(() => _enCours = true);
     try {
@@ -123,6 +125,21 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
             const SizedBox(height: 8),
             Text(_erreurs['tontine']!, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
           ],
+          const SectionLabel('Paiement'),
+          Wrap(spacing: 8, children: [
+            for (final (valeur, libelle) in [('hebdo', 'Par semaine'), ('mensuel', 'Par mois')])
+              ChoiceChip(
+                label: Text(libelle),
+                selected: _frequence == valeur,
+                onSelected: (_) => setState(() => _frequence = valeur),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+              _frequence == 'mensuel'
+                  ? 'Paie chaque mois la mise × le nombre de samedis du mois (4 ou 5), au plus tard le dernier samedi.'
+                  : 'Paie chaque samedi.',
+              style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
         ],
       ),
       bottomNavigationBar: SafeArea(

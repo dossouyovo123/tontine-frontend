@@ -87,13 +87,14 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
 
   Future<void> _encaisser(Membre m, {int? montant}) async {
     final sem = _sem;
-    final verse = montant ?? (m.montantCotisation - _store.montantPartiel(m.id, sem));
+    final verse = montant ?? _store.resteAPayer(m, sem);
     setState(() => _enCours.add(m.id));
     try {
       final res = await ApiService().encaisser(membreId: m.id, numSemaine: sem, montant: montant);
       final id = res['id'] as int?;
       if (id != null) _store.saveCotisationId(m.id, sem, id);
       _store.appliquerVersement(m.id, sem, res);
+      if (m.estMensuel) _store.chargerCotisationsSemaine(); // le reste du mois a changé
       final prelevement = (res['prelevement'] as Map?)?['montant'] as int?;
       final semAnnulable = res['num_semaine'] as int? ?? sem;
       _snackAnnulable(
@@ -125,6 +126,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     try {
       final res = await ApiService().annulerCotisation(id, motif: ApiService().estPrincipal ? motif : null);
       _store.appliquerVersement(m.id, sem, res);
+      if (m.estMensuel) _store.chargerCotisationsSemaine();
       _snack(res['statut'] == 'partiel'
           ? 'Dernier versement annulé · ${m.nom} revient à ${_fmt.format(res['montant'] ?? 0)} F'
           : 'Encaissement de ${m.nom} annulé');
@@ -160,17 +162,19 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
   }
 
   Future<void> _choixMontant(Membre m) async {
-    final reste = m.montantCotisation - _store.montantPartiel(m.id, _sem);
+    final reste = _store.resteAPayer(m, _sem);
     final choix = await showFormSheet<String>(
       context: context,
       title: m.nom,
-      subtitle: 'Semaine $_sem · reste à payer ${_fmt.format(reste)} F',
+      subtitle: '${m.estMensuel ? 'Mois de ${_moisCourant()}' : 'Semaine $_sem'} · reste à payer ${_fmt.format(reste)} F',
       builder: (ctx) => TileGroup(children: [
         ActionTile(
           icon: Icons.check_circle_outline_rounded,
           color: AppColors.success,
           title: 'Encaisser ${_fmt.format(reste)} F',
-          subtitle: reste == m.montantCotisation ? 'Mise complète' : 'Complète la semaine',
+          subtitle: m.estMensuel
+              ? 'Tout le mois'
+              : reste == m.montantCotisation ? 'Mise complète' : 'Complète la semaine',
           onTap: () => Navigator.pop(ctx, 'tout'),
         ),
         ActionTile(
@@ -187,7 +191,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
   }
 
   Future<void> _autreMontant(Membre m) async {
-    final reste = m.montantCotisation - _store.montantPartiel(m.id, _sem);
+    final reste = _store.resteAPayer(m, _sem);
     final montant = await showFormSheet<int>(
       context: context,
       title: 'Autre montant',
@@ -461,6 +465,8 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
+  String _moisCourant() => DateFormat('MMMM', 'fr_FR').format(DateTime.now());
+
   Widget _ligne(Membre m) {
     final paye    = _store.aPayeSemaine(m.id, _sem);
     final partiel = _store.estPartiel(m.id, _sem);
@@ -473,7 +479,8 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
             .join(' · ')
         : null;
     final details = [
-      '${_fmt.format(m.montantCotisation)} F',
+      if (m.estMensuel) 'Mensuel · ${_moisCourant()} · ${_fmt.format(_store.resteAPayer(m, _sem))} F'
+      else '${_fmt.format(m.montantCotisation)} F',
       if (m.telephone.isNotEmpty) m.telephone,
     ].join(' · ');
 

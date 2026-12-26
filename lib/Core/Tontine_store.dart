@@ -493,6 +493,8 @@ class Membre {
   final int?          tontineId;
   final TontineModel? tontine;
   final int           montantCotisation; // montant propre au membre
+  /// 'hebdo' ou 'mensuel' : un salarié paie son mois, au plus tard le dernier samedi.
+  final String        frequence;
 
   Membre({
     required this.id,
@@ -511,7 +513,10 @@ class Membre {
     this.tontineId           = null,    // ← NOUVEAU
     this.tontine             = null,    // ← NOUVEAU
     this.montantCotisation   = kMontantHebdo, // ← NOUVEAU
+    this.frequence           = 'hebdo',
   });
+
+  bool get estMensuel => frequence == 'mensuel';
 
   factory Membre.fromJson(Map<String, dynamic> j) {
     TontineModel? tontine;
@@ -539,6 +544,7 @@ class Membre {
       montantCotisation:   j['montant_cotisation'] as int? ??
           tontine?.montant         ??
           kMontantHebdo,
+      frequence:           j['frequence'] as String? ?? 'hebdo',
     );
   }
 
@@ -586,6 +592,15 @@ class TontineStore extends ChangeNotifier {
   Map<int, Map<int, int>> versesPartiels = {};
 
   int montantPartiel(int membreId, int semaine) => versesPartiels[membreId]?[semaine] ?? 0;
+
+  /// membreId -> ce qui reste à payer sur le mois en cours, pour les salariés (donné par le serveur).
+  Map<int, int> restesDuMois = {};
+
+  int resteAPayer(Membre m, int semaine) {
+    final mois = restesDuMois[m.id];
+    if (m.estMensuel && mois != null && mois > 0) return mois;
+    return m.montantCotisation - montantPartiel(m.id, semaine);
+  }
 
   bool estPartiel(int membreId, int semaine) => statutSemaine(membreId, semaine) == 'partiel';
 
@@ -649,6 +664,7 @@ class TontineStore extends ChangeNotifier {
     encaissements         = {};
     versesPartiels        = {};
     avances               = {};
+    restesDuMois          = {};
     isLoading             = false;
     errorMsg              = null;
     notifyListeners();
@@ -768,6 +784,13 @@ class TontineStore extends ChangeNotifier {
           partiels[s] = item['montant_paye'] as int? ?? 0;
         } else {
           partiels.remove(s);
+        }
+
+        final resteMois = item['reste_du_mois'] as int?;
+        if (resteMois != null) {
+          restesDuMois[mid] = resteMois;
+        } else {
+          restesDuMois.remove(mid);
         }
 
         final avance = item['avance_jusqu_a'] as int?;
