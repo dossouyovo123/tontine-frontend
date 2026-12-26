@@ -13,7 +13,7 @@ import '../Core/ui_kit.dart';
 /// Phrase du reçu, identique à celle enregistrée par le serveur.
 String phraseRecu(String nom) =>
     'Je soussigné $nom, reconnait avoir ramassé en tranche. '
-    'Je m\'engage à respecter les articles 13 et 14 du règlement de l\'association. '
+    'Je m\'engage à respecter les articles 14 et 15 du règlement de l\'association. '
     'Le présent document lui est délivré pour servir et valoir ce que de droit.';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
