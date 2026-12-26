@@ -1,0 +1,26 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+import 'package:tontine/admin/Soldes.dart';
+
+String _f(int n) => NumberFormat('#,###', 'fr_FR').format(n);
+
+void main() {
+  test('le solde dit qui doit à qui', () {
+    expect(libelleSolde(const Solde(cotise: 50000, recu: 20000)), 'La tontine lui doit ${_f(30000)} F');
+    expect(libelleSolde(const Solde(cotise: 20000, recu: 50000)), 'Doit ${_f(30000)} F à la tontine');
+    expect(libelleSolde(const Solde(cotise: 20000, recu: 20000)), 'Solde équilibré');
+  });
+
+  test('le solde se lit dans la réponse du serveur', () {
+    final s = Solde.fromJson({'total_cotise_cfa': 15000, 'total_distributions_recues': 20000});
+    expect(s.doitALaTontine, isTrue);
+    expect(s.ecart, 5000);
+  });
+
+  test('une distribution qui fait passer le membre en dette déclenche une alerte', () {
+    const s = Solde(cotise: 50000, recu: 20000);
+    expect(alerteDistribution(s, 30000, 'Kossi'), isNull);
+    expect(alerteDistribution(s, 40000, 'Kossi'),
+        'Après cette distribution, Kossi devra ${_f(10000)} F à la tontine.');
+  });
+}

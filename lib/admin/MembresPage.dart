@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../Core/Tontine_store.dart';
 import 'RecuDistribution.dart';
+import 'Soldes.dart';
 import '../Core/app_theme.dart';
 import 'FormulaireMembrePage.dart';
 import '../Core/ui_kit.dart';
@@ -813,6 +814,11 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                   pw.SizedBox(width: 6),
                   _pdfBox('${fmt.format(totalDistrib)} CFA', 'Distributions', PdfColors.green700),
                 ]),
+                if (_data?['membre'] is Map) ...[
+                  pw.SizedBox(height: 8),
+                  pw.Text(texteSoldePdf(Solde.fromJson(_data!['membre'] as Map)),
+                      style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey800)),
+                ],
                 pw.SizedBox(height: 8),
                 pw.Text(textePrelevementPdf(_data?['prelevement'] as Map?),
                     style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.amber900)),
@@ -1403,6 +1409,10 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
             ),
           ),
         ),
+        if (_data?['membre'] is Map) ...[
+          const SizedBox(height: 12),
+          CarteSolde(solde: Solde.fromJson(_data!['membre'] as Map)),
+        ],
         if (_data?['prelevement'] is Map) ...[
           const SizedBox(height: 12),
           _PrelevementBadge(prelevement: _data!['prelevement'] as Map),

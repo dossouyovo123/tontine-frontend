@@ -6,6 +6,7 @@ import '../Core/Tontine_store.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
 import 'RecuDistribution.dart';
+import 'Soldes.dart';
 
 /// Onglet Distributions : saisie d'une remise et historique des versements.
 class DistributionsPage extends StatefulWidget {
@@ -24,6 +25,8 @@ class _DistributionsPageState extends State<DistributionsPage> {
   final _formKey = GlobalKey<FormState>();
 
   List<Map<String, dynamic>> _historique = [];
+  /// membreId -> cotisé / reçu, pour voir le solde avant de distribuer.
+  Map<int, Solde> _soldes = {};
   bool _isLoading = true;
   String? _error;
 
@@ -35,8 +38,18 @@ class _DistributionsPageState extends State<DistributionsPage> {
     _dateCtrl.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (TontineStore().membres.isEmpty) await TontineStore().chargerMembres();
-      await _chargerHistorique();
+      await Future.wait([_chargerHistorique(), _chargerSoldes()]);
     });
+  }
+
+  Future<void> _chargerSoldes() async {
+    try {
+      final res = await ApiService().getSoldes();
+      final membres = ((res['membres'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      if (mounted) setState(() => _soldes = {for (final m in membres) m['id'] as int: Solde.fromJson(m)});
+    } catch (_) {
+      // Le solde est une aide : la distribution reste possible sans lui.
+    }
   }
 
   @override
@@ -140,7 +153,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
       _montantCtrl.clear();
       _noteCtrl.clear();
       _dateCtrl.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
-      await _chargerHistorique();
+      await Future.wait([_chargerHistorique(), _chargerSoldes()]);
     } on ApiException catch (e) {
       _showErreur('Erreur serveur', e.firstError ?? e.message);
     } catch (e) {
@@ -225,6 +238,10 @@ class _DistributionsPageState extends State<DistributionsPage> {
           subtitle: 'Remises aux bénéficiaires',
           showBack: false,
           actions: [
+            AppBarAction(
+                icon: Icons.account_balance_rounded,
+                tooltip: 'Soldes des membres',
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SoldesPage()))),
             AppBarAction(icon: Icons.refresh_rounded, tooltip: 'Actualiser', onPressed: _chargerHistorique),
           ],
         ),
@@ -268,9 +285,17 @@ class _DistributionsPageState extends State<DistributionsPage> {
                 : '${m.semainesCotisees} semaines payées · ${_fmt.format(m.totalCotiseCfa)} CFA cotisés',
             onTap: _showMemberPicker,
           ),
+          if (m != null && _soldes[m.id] != null) ...[
+            const SizedBox(height: 12),
+            CarteSolde(
+              solde: _soldes[m.id]!,
+              alerte: alerteDistribution(_soldes[m.id]!, int.tryParse(_montantCtrl.text) ?? 0, m.nom),
+            ),
+          ],
           const SizedBox(height: 12),
           TextFormField(
             controller: _montantCtrl,
+            onChanged: (_) => setState(() {}),
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.next,

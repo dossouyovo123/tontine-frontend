@@ -12,6 +12,7 @@ import 'ChangePasswordPage.dart';
 import 'admin/DashboardPage.dart';
 import 'admin/MembresPage.dart';
 import 'admin/DistributionsPage.dart';
+import 'admin/Soldes.dart';
 import 'admin/Sanctions.dart';
 import'admin/DepensesPage.dart';
 import'admin/BeneficePage.dart';
@@ -175,6 +176,12 @@ class AdminMoreMenu extends StatelessWidget {
                     title: 'Administrateurs',
                     subtitle: 'Comptes, rôles et accès',
                     onTap: () => _ouvrir(context, const AdminsPage())),
+                ActionTile(
+                    icon: Icons.account_balance_rounded,
+                    color: AppColors.gold,
+                    title: 'Soldes des membres',
+                    subtitle: 'Qui doit à la tontine, à qui elle doit',
+                    onTap: () => _ouvrir(context, const SoldesPage())),
                 ActionTile(
                     icon: Icons.fact_check_rounded,
                     color: AppColors.navyLight,
