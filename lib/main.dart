@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'Core/app_theme.dart';
 import 'Core/ui_kit.dart';
 import 'LoginPage.dart';
+import 'SplashPage.dart';
 import 'ChangePasswordPage.dart';
 import 'admin/DashboardPage.dart';
 import 'admin/MembresPage.dart';
@@ -49,8 +50,9 @@ class TontineAdminApp extends StatelessWidget {
         supportedLocales: const [Locale('fr', 'FR'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         navigatorObservers: [FermeClavierObserver()],
-        initialRoute: '/login',
+        initialRoute: '/',
         routes: {
+          '/': (_) => SplashPage(suivante: (_) => const LoginPage()),
           '/login': (_) => const LoginPage(),
           '/main':  (_) => const MainNavigation(),
           '/changer-mot-de-passe': (_) => const ChangePasswordPage(),
