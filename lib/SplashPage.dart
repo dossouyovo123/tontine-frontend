@@ -54,7 +54,8 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
         backgroundColor: AppColors.navy,
         body: AnimatedBuilder(
           animation: _anim,
-          builder: (context, _) => Stack(alignment: Alignment.center, children: [
+          // SizedBox.expand : sans lui, la pile se réduit à son contenu et se cale en haut à gauche.
+          builder: (context, _) => SizedBox.expand(child: Stack(alignment: Alignment.center, children: [
             // Au départ le logo est exactement au centre, comme sur l'écran Android : aucun saut.
             Transform.translate(
               offset: Offset(0, -36 * _montee.value),
@@ -91,7 +92,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
                 ]),
               ),
             ),
-          ]),
+          ])),
         ),
       ),
     );
