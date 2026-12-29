@@ -19,7 +19,9 @@ final _fmt = NumberFormat('#,###', 'fr_FR');
 
 /// Annuaire des membres : liste, recherche, création et actions.
 class MembresPage extends StatefulWidget {
-  const MembresPage({super.key});
+  /// Registre d'une année passée ; injectable pour les tests.
+  final Future<List<Membre>> Function(int annee)? chargerRegistre;
+  const MembresPage({super.key, this.chargerRegistre});
   @override
   State<MembresPage> createState() => _MembresPageState();
 }
@@ -27,6 +29,47 @@ class MembresPage extends StatefulWidget {
 class _MembresPageState extends State<MembresPage> {
   String _searchQuery = '';
   String _filterType  = 'Tous';
+  // Chaque année a son registre : on ouvre sur celui de l'année, les précédents restent consultables.
+  final int _anneeCourante = anneeRegistre(DateTime.now());
+  late int _annee = _anneeCourante;
+  List<Membre>? _registrePasse;
+  String? _erreurRegistre;
+
+  bool get _passe => _annee != _anneeCourante;
+
+  List<Membre> get _base => _passe
+      ? (_registrePasse ?? const [])
+      : TontineStore().membres.where((m) => m.anneeRegistre == null || m.anneeRegistre == _anneeCourante).toList();
+
+  Future<List<Membre>> _chargerRegistreApi(int annee) async {
+    final res = await ApiService().getMembres(annee: annee);
+    return [for (final j in (res['data'] as List? ?? [])) Membre.fromJson(j as Map<String, dynamic>)];
+  }
+
+  Future<void> _changerAnnee(int annee) async {
+    setState(() {
+      _annee = annee;
+      _registrePasse = null;
+      _erreurRegistre = null;
+    });
+    if (annee == _anneeCourante) return;
+    try {
+      final liste = await (widget.chargerRegistre ?? _chargerRegistreApi)(annee);
+      if (mounted && _annee == annee) setState(() => _registrePasse = liste);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _erreurRegistre = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _erreurRegistre = 'Impossible de joindre le serveur.');
+    }
+  }
+
+  Future<void> _reinscrire(Membre membre) async {
+    final m = await Navigator.push<Membre>(context,
+        MaterialPageRoute(builder: (_) => FormulaireMembrePage(membre: membre, reinscription: true)));
+    if (m == null || !mounted) return;
+    showAppSnack(context, '${m.nom} réinscrit pour ${m.anneeRegistre ?? _anneeCourante} · N° #${m.numRegistre}');
+    _changerAnnee(_annee);
+  }
 
   @override
   void initState() {
@@ -39,8 +82,7 @@ class _MembresPageState extends State<MembresPage> {
 
 
   List<Membre> get _filtered {
-    final store = TontineStore();
-    return store.membres.where((m) {
+    return _base.where((m) {
       final matchSearch = correspondRecherche(m.nom, m.numRegistre, _searchQuery);
       bool matchStatut = true;
       if (_filterType == 'Actifs')     matchStatut = m.isActive  && !m.aAbandonne;
@@ -222,13 +264,14 @@ class _MembresPageState extends State<MembresPage> {
       listenable: TontineStore(),
       builder: (context, _) {
         final store       = TontineStore();
-        final nbActifs    = store.membres.where((m) => m.isActive && !m.aAbandonne).length;
-        final nbInactifs  = store.membres.where((m) => !m.isActive && !m.aAbandonne).length;
-        final nbAbandons  = store.membres.where((m) => m.aAbandonne).length;
-        final totalCotise = store.membres.fold(0, (s, m) => s + m.totalCotiseCfa);
+        final base        = _base;
+        final nbActifs    = base.where((m) => m.isActive && !m.aAbandonne).length;
+        final nbInactifs  = base.where((m) => !m.isActive && !m.aAbandonne).length;
+        final nbAbandons  = base.where((m) => m.aAbandonne).length;
+        final totalCotise = base.fold(0, (s, m) => s + m.totalCotiseCfa);
         final filtered    = _filtered;
         final counts = {
-          'Tous': store.membres.length,
+          'Tous': base.length,
           'Actifs': nbActifs,
           'Inactifs': nbInactifs,
           'Abandonnés': nbAbandons,
@@ -239,7 +282,7 @@ class _MembresPageState extends State<MembresPage> {
           child: Scaffold(
             appBar: AppTopBar(
               title: 'Membres',
-              subtitle: '${store.membres.length} inscrits · $nbActifs actifs',
+              subtitle: 'Registre $_annee · ${base.length} inscrits · $nbActifs actifs',
               showBack: false,
               actions: [
                 AppBarAction(
@@ -266,7 +309,7 @@ class _MembresPageState extends State<MembresPage> {
                       _HeroStat(value: '$nbActifs', label: 'Actifs'),
                       _HeroStat(value: '$nbInactifs', label: 'Inactifs'),
                       _HeroStat(value: '$nbAbandons', label: 'Abandons'),
-                      _HeroStat(value: '${store.membres.length}', label: 'Total', last: true),
+                      _HeroStat(value: '${base.length}', label: 'Total', last: true),
                     ]),
                   ),
                 ),
@@ -279,9 +322,26 @@ class _MembresPageState extends State<MembresPage> {
                   onChanged: (v) => setState(() => _searchQuery = v),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  IconButton(
+                    tooltip: 'Registre précédent',
+                    onPressed: _annee > 2026 ? () => _changerAnnee(_annee - 1) : null,
+                    icon: const Icon(Icons.chevron_left_rounded),
+                  ),
+                  Text('Registre $_annee',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
+                  IconButton(
+                    tooltip: 'Registre suivant',
+                    onPressed: _passe ? () => _changerAnnee(_annee + 1) : null,
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ]),
+              ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                 child: Row(
                   children: counts.entries.map((e) {
                     final sel = _filterType == e.key;
@@ -320,7 +380,19 @@ class _MembresPageState extends State<MembresPage> {
   }
 
   List<Widget> _liste(TontineStore store, List<Membre> filtered) {
-    if (store.isLoading) {
+    if (_passe && _erreurRegistre != null) {
+      return [
+        const SizedBox(height: 24),
+        EmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Chargement impossible',
+          message: _erreurRegistre,
+          actionLabel: 'Réessayer',
+          onAction: () => _changerAnnee(_annee),
+        ),
+      ];
+    }
+    if (store.isLoading || (_passe && _registrePasse == null)) {
       return const [
         SizedBox(height: 60),
         Center(child: CircularProgressIndicator()),
@@ -339,12 +411,14 @@ class _MembresPageState extends State<MembresPage> {
       ];
     }
     if (filtered.isEmpty) {
-      return const [
-        SizedBox(height: 24),
+      return [
+        const SizedBox(height: 24),
         EmptyState(
           icon: Icons.person_search_rounded,
           title: 'Aucun membre trouvé',
-          message: 'Modifiez la recherche ou le filtre.',
+          message: !_passe && _base.isEmpty
+              ? 'Personne n\'est encore inscrit pour $_annee. Les anciens membres se réinscrivent depuis le registre ${_annee - 1}.'
+              : 'Modifiez la recherche ou le filtre.',
         ),
       ];
     }
@@ -358,6 +432,7 @@ class _MembresPageState extends State<MembresPage> {
             onTap: () => Navigator.push(
                 context, MaterialPageRoute(builder: (_) => MembreProfilPage(membre: m))),
             onMore: () => _showActions(m),
+            onReinscrire: _passe && m.peutReinscrire ? () => _reinscrire(m) : null,
           ),
         ),
     ];
@@ -401,7 +476,8 @@ class _MembreRow extends StatelessWidget {
   final Membre membre;
   final VoidCallback onTap;
   final VoidCallback onMore;
-  const _MembreRow({required this.membre, required this.onTap, required this.onMore});
+  final VoidCallback? onReinscrire;
+  const _MembreRow({required this.membre, required this.onTap, required this.onMore, this.onReinscrire});
 
   @override
   Widget build(BuildContext context) {
@@ -437,6 +513,15 @@ class _MembreRow extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
               const SizedBox(height: 8),
               StatusPill(label: statut.label, color: statut.color),
+              if (onReinscrire != null) ...[
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  onPressed: onReinscrire,
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 36), visualDensity: VisualDensity.compact),
+                  icon: const Icon(Icons.how_to_reg_rounded, size: 18),
+                  label: const Text('Réinscrire'),
+                ),
+              ],
             ]),
           ),
           const SizedBox(width: 8),
