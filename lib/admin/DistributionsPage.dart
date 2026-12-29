@@ -9,6 +9,7 @@ import 'RecuDistribution.dart';
 import 'Soldes.dart';
 import '../main.dart' show HistoriqueDistributionsPage;
 import 'choix_membre.dart';
+import '../Core/brouillon.dart';
 
 /// Onglet Distributions : saisie d'une remise et historique des versements.
 class DistributionsPage extends StatefulWidget {
@@ -25,6 +26,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
   final _dateCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  static const _brouillon = Brouillon('distribution');
 
   List<Map<String, dynamic>> _historique = [];
   /// membreId -> cotisé / reçu, pour voir le solde avant de distribuer.
@@ -38,8 +40,12 @@ class _DistributionsPageState extends State<DistributionsPage> {
   void initState() {
     super.initState();
     _dateCtrl.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+    for (final c in [_montantCtrl, _dateCtrl, _noteCtrl]) {
+      c.addListener(_garderBrouillon);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (TontineStore().membres.isEmpty) await TontineStore().chargerMembres();
+      await _reprendreBrouillon();
       await Future.wait([_chargerHistorique(), _chargerSoldes()]);
     });
   }
@@ -221,8 +227,28 @@ class _DistributionsPageState extends State<DistributionsPage> {
     }
   }
 
+  // Une distribution commencée survit à la sortie de la page ou de l'app (signatures et photos exceptées).
+  Future<void> _reprendreBrouillon() async {
+    final b = await _brouillon.lire();
+    if (b == null || !mounted) return;
+    setState(() {
+      _selectedMembre = TontineStore().membres.where((m) => m.id == b['membre_id']).firstOrNull;
+      _montantCtrl.text = b['montant'] as String? ?? '';
+      _noteCtrl.text = b['note'] as String? ?? '';
+      if ((b['date'] as String?)?.isNotEmpty ?? false) _dateCtrl.text = b['date'] as String;
+    });
+  }
+
+  void _garderBrouillon() {
+    if (!_formulaireEntame) return;
+    _brouillon.ecrire({
+      'membre_id': _selectedMembre?.id, 'montant': _montantCtrl.text, 'note': _noteCtrl.text, 'date': _dateCtrl.text,
+    });
+  }
+
   void _viderFormulaire() {
     FocusScope.of(context).unfocus();
+    _brouillon.effacer();
     setState(() {
       _selectedMembre = null;
       _montantCtrl.clear();
@@ -238,6 +264,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
     FocusScope.of(context).unfocus();
     final m = await choisirMembre(context, titre: 'Choisir le bénéficiaire');
     if (m != null) setState(() => _selectedMembre = m);
+    _garderBrouillon();
   }
 
   @override
