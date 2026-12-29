@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../Core/Tontine_store.dart';
+import '../Core/brouillon.dart';
 import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
 import 'CotisationsPage.dart';
@@ -196,7 +197,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       context: context,
       title: 'Autre montant',
       subtitle: '${m.nom} · reste à payer ${_fmt.format(reste)} F sur ${_fmt.format(m.montantCotisation)} F',
-      builder: (_) => _MontantForm(reste: reste, mise: m.montantCotisation, fmt: _fmt),
+      builder: (_) => _MontantForm(membreId: m.id, reste: reste, mise: m.montantCotisation, fmt: _fmt),
     );
     if (montant != null) await _encaisser(m, montant: montant);
   }
@@ -613,10 +614,11 @@ class _TontineChip extends StatelessWidget {
 
 /// Saisie d'un montant libre : moins que la mise (partiel) ou plus (avance sur les semaines suivantes).
 class _MontantForm extends StatefulWidget {
+  final int membreId;
   final int reste;
   final int mise;
   final NumberFormat fmt;
-  const _MontantForm({required this.reste, required this.mise, required this.fmt});
+  const _MontantForm({required this.membreId, required this.reste, required this.mise, required this.fmt});
 
   @override
   State<_MontantForm> createState() => _MontantFormState();
@@ -625,6 +627,19 @@ class _MontantForm extends StatefulWidget {
 class _MontantFormState extends State<_MontantForm> {
   final _ctrl = TextEditingController();
   String? _erreur;
+  // Le montant tapé pour ce membre est retrouvé si l'app est quittée avant de valider.
+  static const _brouillon = Brouillon('encaissement');
+
+  @override
+  void initState() {
+    super.initState();
+    _brouillon.lire().then((b) {
+      if (mounted && b != null && b['membre_id'] == widget.membreId && _ctrl.text.isEmpty) {
+        setState(() => _ctrl.text = b['montant'] as String? ?? '');
+      }
+    });
+    _ctrl.addListener(() => _brouillon.ecrire({'membre_id': widget.membreId, 'montant': _ctrl.text}));
+  }
 
   @override
   void dispose() {
@@ -659,6 +674,7 @@ class _MontantFormState extends State<_MontantForm> {
       setState(() => _erreur = 'Saisissez un montant.');
       return;
     }
+    _brouillon.effacer();
     Navigator.pop(context, v);
   }
 
