@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tontine/Core/Tontine_store.dart';
 import 'package:tontine/Core/app_theme.dart';
 import 'package:tontine/admin/FormulaireMembrePage.dart';
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     TontineStore()
       ..reset()
       ..tontines = [
@@ -16,12 +18,12 @@ void main() {
       ];
   });
 
-  Future<void> monter(WidgetTester tester) async {
+  Future<void> monter(WidgetTester tester, {Widget page = const FormulaireMembrePage()}) async {
     await initializeDateFormatting('fr_FR', null);
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const FormulaireMembrePage()));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: page));
     await tester.pump();
   }
 
@@ -70,5 +72,43 @@ void main() {
 
     expect(find.text('Paie chaque mois la mise × le nombre de samedis du mois (4 ou 5), au plus tard le dernier samedi.'),
         findsOneWidget);
+  });
+
+  testWidgets('en plus de la liste, on peut saisir le montant à la main', (tester) async {
+    await monter(tester);
+
+    await tester.ensureVisible(find.text('Autre montant'));
+    await tester.tap(find.text('Autre montant'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Inscrire le membre'));
+    await tester.tap(find.text('Inscrire le membre'));
+    await tester.pump();
+    expect(find.text('Saisissez le montant par semaine (100 F au moins).'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Montant par semaine (F)'), '2750');
+    await tester.pump();
+    expect(find.textContaining('${NumberFormat('#,###', 'fr_FR').format(2750)} F par semaine'), findsOneWidget);
+  });
+
+  testWidgets('une inscription commencée est gardée en brouillon', (tester) async {
+    await monter(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Nom complet *'), 'Afi Mensah');
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.pumpWidget(const SizedBox());
+    await monter(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Afi Mensah'), findsOneWidget);
+  });
+
+  testWidgets('la réinscription ne demande que la tontine et le paiement', (tester) async {
+    final ancien = Membre(id: 7, numRegistre: 12, nom: 'Kodjo', telephone: '97', profession: 'X',
+        dateInscription: '07/03/2026', anneeRegistre: 2026, peutReinscrire: true, tontine: TontineStore().tontines.first);
+    await monter(tester, page: FormulaireMembrePage(membre: ancien, reinscription: true));
+
+    expect(find.text('Nom complet *'), findsNothing);
+    expect(find.textContaining('Réinscrire pour'), findsOneWidget);
+    expect(find.text('Autre montant'), findsOneWidget);
   });
 }

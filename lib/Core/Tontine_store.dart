@@ -316,9 +316,11 @@ class ApiService {
         (await req('GET', '$chemin${sep}per_page=200&page=$page')) as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> getMembres({String? filter, String? search}) {
+  /// Sans [annee] : les membres de l'année en cours ; avec : le registre de cette année.
+  Future<Map<String, dynamic>> getMembres({String? filter, String? search, int? annee}) {
     var p = '/membres';
     final q = [
+      if (annee != null) 'annee=$annee',
       if (filter != null) 'filter=$filter',
       if (search != null) 'search=${Uri.encodeComponent(search)}',
     ];
@@ -331,6 +333,9 @@ class ApiService {
 
   Future<Map<String, dynamic>> creerMembre(Map<String, dynamic> data) async =>
       (await req('POST', '/membres', body: data)) as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> reinscrireMembre(int id, Map<String, dynamic> data) async =>
+      (await req('POST', '/membres/$id/reinscrire', body: data)) as Map<String, dynamic>;
 
   Future<Map<String, dynamic>> modifierMembre(int id, Map<String, dynamic> data) async =>
       (await req('PUT', '/membres/$id', body: data)) as Map<String, dynamic>;
@@ -515,6 +520,9 @@ class Membre {
   final int           montantCotisation; // montant propre au membre
   /// 'hebdo' ou 'mensuel' : un salarié paie son mois, au plus tard le dernier samedi.
   final String        frequence;
+  /// Année du registre où le membre est inscrit ; chaque année a son registre (numéros repartant de 1).
+  final int?          anneeRegistre;
+  final bool          peutReinscrire;
 
   Membre({
     required this.id,
@@ -534,6 +542,8 @@ class Membre {
     this.tontine             = null,    // ← NOUVEAU
     this.montantCotisation   = kMontantHebdo, // ← NOUVEAU
     this.frequence           = 'hebdo',
+    this.anneeRegistre,
+    this.peutReinscrire      = false,
   });
 
   bool get estMensuel => frequence == 'mensuel';
@@ -565,6 +575,8 @@ class Membre {
           tontine?.montant         ??
           kMontantHebdo,
       frequence:           j['frequence'] as String? ?? 'hebdo',
+      anneeRegistre:       j['annee_registre'] as int?,
+      peutReinscrire:      j['peut_reinscrire'] == true,
     );
   }
 
@@ -921,6 +933,14 @@ class TontineStore extends ChangeNotifier {
 void unawaited(Future<void> future) => future.ignore();
 /// Après 10 semaines sans cotiser, le serveur met les sanctions impayées de côté ;
 /// elles sont annulées quand le membre est marqué abandonné. Une sanction payée compte toujours.
+/// Année du registre où l'on inscrit au jour [maintenant] : après le samedi de la semaine 52, c'est déjà l'année suivante.
+int anneeRegistre(DateTime maintenant) {
+  final annee = maintenant.year;
+  final premier = DateTime(annee, 1, 1).add(Duration(days: (DateTime.saturday - DateTime(annee, 1, 1).weekday) % 7));
+  final semaine52 = premier.add(const Duration(days: 51 * 7));
+  return maintenant.isAfter(DateTime(semaine52.year, semaine52.month, semaine52.day, 23, 59, 59)) ? annee + 1 : annee;
+}
+
 bool sanctionComptee(Map s) => s['statut'] == 'paye' || s['etat'] == null;
 
 /// Encaissé et en attente des sanctions datées de [annee] (date « jj/mm/aaaa ») : chaque tontine se règle à part.
