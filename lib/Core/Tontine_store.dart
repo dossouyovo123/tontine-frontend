@@ -95,6 +95,32 @@ class ApiService {
     return _token = p.getString('api_token');
   }
 
+  /// Appelé quand le serveur refuse le jeton (1 h sans activité) : l'app revient à la connexion.
+  VoidCallback? onSessionExpiree;
+
+  /// Au lancement : reprend la session enregistrée si le serveur l'accepte encore.
+  /// Renvoie '/main', '/changer-mot-de-passe' ou '/login'.
+  Future<String> reprendreSession() async {
+    if (await getToken() == null) return '/login';
+    final p = await SharedPreferences.getInstance();
+    try {
+      final me = await req('GET', '/me', sansExpiration: true).timeout(const Duration(seconds: 8)) as Map;
+      role = (me['role'] as String?) ?? 'secondaire';
+      nomAdmin = (me['nom'] as String?) ?? '';
+      await p.setString('admin_role', role);
+      await p.setString('admin_nom', nomAdmin);
+      return me['must_change_password'] == true ? '/changer-mot-de-passe' : '/main';
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) await clearToken();
+      return e.isUnauthorized ? '/login' : '/main';
+    } catch (_) {
+      // Hors ligne : on garde la session, le serveur tranchera au prochain appel.
+      role = p.getString('admin_role') ?? 'secondaire';
+      nomAdmin = p.getString('admin_nom') ?? '';
+      return '/main';
+    }
+  }
+
   Future<void> saveToken(String t) async {
     _token = t;
     (await SharedPreferences.getInstance()).setString('api_token', t);
@@ -115,7 +141,7 @@ class ApiService {
   }
 
   Future<dynamic> req(String method, String path,
-      {Map<String, dynamic>? body, bool auth = true}) async {
+      {Map<String, dynamic>? body, bool auth = true, bool sansExpiration = false}) async {
     final uri     = Uri.parse('$baseUrl$path');
     final headers = await _h(auth: auth);
     late http.Response r;
@@ -130,6 +156,10 @@ class ApiService {
 
     final data = jsonDecode(utf8.decode(r.bodyBytes));
     if (r.statusCode >= 200 && r.statusCode < 300) return data;
+    if (r.statusCode == 401 && auth && !sansExpiration && headers.containsKey('Authorization')) {
+      await clearToken();
+      onSessionExpiree?.call();
+    }
     throw ApiException(r.statusCode, data['message'] ?? 'Erreur', data['errors']);
   }
 // ── Bénéfices ─────────────────────────────────────────────────
@@ -226,6 +256,9 @@ class ApiService {
     await saveToken(r['token']);
     role = (r['admin']?['role'] as String?) ?? 'secondaire';
     nomAdmin = (r['admin']?['nom'] as String?) ?? '';
+    final p = await SharedPreferences.getInstance();
+    await p.setString('admin_role', role);
+    await p.setString('admin_nom', nomAdmin);
     return r as Map<String, dynamic>;
   }
 
@@ -258,10 +291,13 @@ class ApiService {
       req('PUT', '/me', body: {'password': password, 'password_confirmation': confirmation});
 
   Future<void> logout() async {
-    try { await req('POST', '/logout'); } catch (_) {}
+    try { await req('POST', '/logout', sansExpiration: true); } catch (_) {}
     role = 'secondaire';
     nomAdmin = '';
     await clearToken();
+    final p = await SharedPreferences.getInstance();
+    await p.remove('admin_role');
+    await p.remove('admin_nom');
   }
 
   // ── Reset password ────────────────────────────────────────

@@ -35,15 +35,37 @@ void main() async {
   runApp(const TontineAdminApp());
 }
 
+final _navigateur = GlobalKey<NavigatorState>();
+final _messages = GlobalKey<ScaffoldMessengerState>();
+
+/// Le serveur a refusé le jeton (1 h sans activité) : on vide les données et on revient à la connexion.
+void _sessionExpiree() {
+  TontineStore().reset();
+  _navigateur.currentState?.pushNamedAndRemoveUntil('/login', (_) => false);
+  _messages.currentState?.showSnackBar(
+      const SnackBar(content: Text('Session expirée après une heure sans activité. Reconnectez-vous.')));
+}
+
+Widget _connexion(BuildContext _) => const LoginPage();
+
+Future<WidgetBuilder?> _reprendreSession() async => switch (await ApiService().reprendreSession()) {
+      '/main' => (_) => const MainNavigation(),
+      '/changer-mot-de-passe' => (_) => const ChangePasswordPage(),
+      _ => null,
+    };
+
 class TontineAdminApp extends StatelessWidget {
   const TontineAdminApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    ApiService().onSessionExpiree = _sessionExpiree;
     return ChangeNotifierProvider<TontineStore>.value(
       value: TontineStore(),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
+        navigatorKey: _navigateur,
+        scaffoldMessengerKey: _messages,
         title: 'J-solution',
         theme: AppTheme.light,
         locale: const Locale('fr', 'FR'),
@@ -52,7 +74,7 @@ class TontineAdminApp extends StatelessWidget {
         navigatorObservers: [FermeClavierObserver()],
         initialRoute: '/',
         routes: {
-          '/': (_) => SplashPage(suivante: (_) => const LoginPage()),
+          '/': (_) => const SplashPage(suivante: _connexion, reprise: _reprendreSession),
           '/login': (_) => const LoginPage(),
           '/main':  (_) => const MainNavigation(),
           '/changer-mot-de-passe': (_) => const ChangePasswordPage(),

@@ -25,4 +25,28 @@ void main() {
     expect(find.text('Connexion'), findsOneWidget);
     expect(find.byKey(const ValueKey('logo-tontine')), findsNothing);
   });
+
+  testWidgets('une session encore valide ouvre directement l\'app', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SplashPage(
+        suivante: (_) => const Scaffold(body: Text('Connexion')),
+        reprise: () async => (_) => const Scaffold(body: Text('Accueil')),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 2200));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Connexion'), findsNothing);
+  });
+
+  testWidgets('sans session, on va à la connexion', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SplashPage(suivante: (_) => const Scaffold(body: Text('Connexion')), reprise: () async => null),
+    ));
+    await tester.pump(const Duration(milliseconds: 2200));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connexion'), findsOneWidget);
+  });
 }

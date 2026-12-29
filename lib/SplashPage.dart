@@ -8,7 +8,9 @@ import 'Core/app_theme.dart';
 /// pour que l'ouverture reste douce, puis s'efface en fondu vers [suivante].
 class SplashPage extends StatefulWidget {
   final WidgetBuilder suivante;
-  const SplashPage({super.key, required this.suivante});
+  /// Reprend la session enregistrée pendant l'animation : renvoie la page où entrer, ou null pour [suivante].
+  final Future<WidgetBuilder?> Function()? reprise;
+  const SplashPage({super.key, required this.suivante, this.reprise});
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -22,18 +24,22 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
   late final _texte = CurvedAnimation(parent: _anim, curve: const Interval(0.3, 0.75, curve: Curves.easeOut));
   late final _trait = CurvedAnimation(parent: _anim, curve: const Interval(0.55, 1, curve: Curves.easeInOut));
   late final Timer _depart;
+  late final Future<WidgetBuilder?> _destination;
 
   @override
   void initState() {
     super.initState();
+    // Lancée tout de suite : la vérification de session se fait pendant l'animation.
+    _destination = (widget.reprise?.call() ?? Future.value(null)).catchError((Object _) => null);
     _depart = Timer(const Duration(milliseconds: 2000), _partir);
   }
 
-  void _partir() {
+  Future<void> _partir() async {
+    final page = await _destination ?? widget.suivante;
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder(
       transitionDuration: const Duration(milliseconds: 700),
-      pageBuilder: (context, _, _) => widget.suivante(context),
+      pageBuilder: (context, _, _) => page(context),
       transitionsBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut), child: child),
     ));
