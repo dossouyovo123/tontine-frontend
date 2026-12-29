@@ -829,11 +829,6 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                   pw.SizedBox(width: 6),
                   _pdfBox('${fmt.format(totalDistrib)} CFA', 'Distributions', PdfColors.green700),
                 ]),
-                if (_data?['membre'] is Map) ...[
-                  pw.SizedBox(height: 8),
-                  pw.Text(texteSoldePdf(Solde.fromJson(_data!['membre'] as Map)),
-                      style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey800)),
-                ],
                 pw.SizedBox(height: 8),
                 pw.Text(textePrelevementPdf(_data?['prelevement'] as Map?),
                     style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.amber900)),
@@ -966,6 +961,13 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               'TOTAL SANCTIONS',
               '${fmt.format(totalSanctions)} CFA',
               PdfColors.red800, PdfColors.red50, PdfColors.red200),
+        ],
+
+        // Demande du chef : le solde de l'année se lit tout en bas, sous les signatures.
+        if (_data?['membre'] is Map) ...[
+          pw.SizedBox(height: 14),
+          pw.Text(texteSoldePdf(Solde.fromJson(_data!['membre'] as Map)),
+              style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.blueGrey800)),
         ],
       ],
     ));
