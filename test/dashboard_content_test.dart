@@ -44,4 +44,34 @@ void main() {
     await tester.tap(find.text('Encaisser'));
     expect(ouverts, [2]);
   });
+
+  testWidgets('après le dernier samedi, le prochain samedi est celui de la nouvelle tontine', (tester) async {
+    await initializeDateFormatting('fr_FR', null);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: DashboardContent(
+          data: const {
+            'semaine_courante': 52,
+            'membres': {'total': 8, 'actifs': 8},
+            'cotisations_semaine': {'payes': 8, 'retard': 0, 'collecte': 150200},
+          },
+          nomAdmin: 'Jose',
+          caisseDuJour: null,
+          semaine: 52,
+          joursAvantSamedi: 4,
+          actualisation: false,
+          onActualiser: () async {},
+          onOnglet: (_) {},
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    expect(find.text('Nouvelle tontine dans 4 j'), findsOneWidget);
+    expect(find.text('Samedi dans 4 j'), findsNothing);
+  });
 }

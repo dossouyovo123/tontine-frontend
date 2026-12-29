@@ -307,9 +307,11 @@ class _HeroSemaine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ratio = attendus > 0 ? (payes / attendus).clamp(0.0, 1.0) : 0.0;
-    final samedi =
-        joursAvantSamedi == 0
-            ? 'Collecte aujourd\'hui'
+    // Après le samedi de la semaine 52, le prochain samedi ouvre déjà la tontine de l'année suivante.
+    final samedi = joursAvantSamedi == 0
+        ? 'Collecte aujourd\'hui'
+        : semaine >= 52
+            ? 'Nouvelle tontine dans $joursAvantSamedi j'
             : 'Samedi dans $joursAvantSamedi j';
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
