@@ -425,10 +425,8 @@ class _DetailRow extends StatelessWidget {
 }
 
 /// Pénalités manuelles du règlement (art. 13 et note sur le livret).
+// Demande du chef : les retards sont sanctionnés automatiquement, seul le livret perdu se saisit à la main.
 const List<Map<String, dynamic>> motifsSanction = [
-  {'label': 'Absence non justifiée', 'api_key': 'absence_non_justifiee', 'montant': kSanctionAbsence, 'icon': Icons.person_off_outlined},
-  {'label': 'Retard réunion', 'api_key': 'retard_reunion', 'montant': kSanctionRetard, 'icon': Icons.schedule_rounded},
-  {'label': 'Retard cotisation', 'api_key': 'retard_cotisation', 'montant': kSanctionRetard, 'icon': Icons.event_busy_outlined},
   {'label': 'Livret perdu', 'api_key': 'livret_perdu', 'montant': kSanctionLivret, 'icon': Icons.menu_book_outlined},
 ];
 
