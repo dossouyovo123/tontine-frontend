@@ -584,6 +584,26 @@ class _MembreRow extends StatelessWidget {
 
 /// Encadré d'information teinté (alerte, rappel de règle).
 /// Règlement d'un abandon (à partir du 2 janvier 2027), une ligne par étape du calcul.
+int totalDistributions(List<Map<String, dynamic>> lignes) =>
+    lignes.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
+
+int totalSanctionsComptees(List<Map<String, dynamic>> lignes) =>
+    lignes.where(sanctionComptee).fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
+
+/// Regroupe des lignes datées « jj/mm/aaaa » par année, la plus récente d'abord.
+/// Le solde ne vaut que pour une année : le total affiché doit suivre le même découpage.
+Map<int, List<Map<String, dynamic>>> grouperParAnnee(
+    List<Map<String, dynamic>> lignes, String cleDate) {
+  final groupes = <int, List<Map<String, dynamic>>>{};
+  for (final l in lignes) {
+    final morceaux = (l[cleDate]?.toString() ?? '').split('/');
+    final annee = int.tryParse(morceaux.last) ?? 0;
+    groupes.putIfAbsent(annee, () => []).add(l);
+  }
+  final annees = groupes.keys.toList()..sort((a, b) => b.compareTo(a));
+  return {for (final a in annees) a: groupes[a]!};
+}
+
 List<String> lignesReglementAbandon(Map r) {
   final f = NumberFormat('#,###', 'fr_FR');
   String cfa(Object? n) => '${f.format(n ?? 0)} CFA';
@@ -690,7 +710,8 @@ class _Notice extends StatelessWidget {
 
 class MembreProfilPage extends StatefulWidget {
   final Membre membre;
-  const MembreProfilPage({super.key, required this.membre});
+  final Future<Map<String, dynamic>> Function(int id)? chargerFiche;
+  const MembreProfilPage({super.key, required this.membre, this.chargerFiche});
   @override
   State<MembreProfilPage> createState() => _MembreProfilPageState();
 }
@@ -710,7 +731,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
   Future<void> _charger() async {
     setState(() => _isLoading = true);
     try {
-      _data = await ApiService().getMembre(widget.membre.id);
+      _data = await (widget.chargerFiche ?? ApiService().getMembre)(widget.membre.id);
     } catch (_) {}
     if (mounted) setState(() => _isLoading = false);
   }
@@ -759,8 +780,9 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
     final fmt    = NumberFormat('#,###', 'fr_FR');
     final now    = DateFormat('dd/MM/yyyy à HH:mm').format(DateTime.now());
 
-    final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
-    final totalSanctions = _sanctions.where(sanctionComptee).fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
+    // Même année que les cotisations et le solde (anneeCycle côté serveur).
+    final anneeSolde = [DateTime.now().year, membre.anneeRegistre ?? 0].reduce((a, b) => a > b ? a : b);
+    final totalDistrib = totalDistributions(grouperParAnnee(_distributions, 'date_distribution')[anneeSolde] ?? []);
     // Les images de signature sont servies distribution par distribution.
     final recus = (type == 'complet' || type == 'distributions')
         ? await Future.wait(_distributions
@@ -912,7 +934,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                   pw.SizedBox(width: 6),
                   _pdfBox('${fmt.format(totalPayeReel)} CFA', 'Cotisations versées', PdfColors.blue800),
                   pw.SizedBox(width: 6),
-                  _pdfBox('${fmt.format(totalDistrib)} CFA', 'Distributions', PdfColors.green700),
+                  _pdfBox('${fmt.format(totalDistrib)} CFA', 'Distributions $anneeSolde', PdfColors.green700),
                 ]),
                 pw.SizedBox(height: 8),
                 pw.Text(textePrelevementPdf(_data?['prelevement'] as Map?),
@@ -993,60 +1015,60 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               PdfColors.red800, PdfColors.red50, PdfColors.red200),
         ],
 
-        // ─ Distributions ────────────────────────────────────
-        if ((type == 'complet' || type == 'distributions') &&
-            _distributions.isNotEmpty) ...[
-          pw.SizedBox(height: 16),
-          _pdfSectionTitle('DISTRIBUTIONS', PdfColors.green700),
-          pw.SizedBox(height: 6),
-          _pdfTable(
-            headers: ['Date', 'Note', 'Montant', 'Signature'],
-            rows: _distributions
-                .map((d) => [
-              d['date_distribution']?.toString() ?? '—',
-              (d['note'] as String?)?.isNotEmpty == true ? d['note'].toString() : '—',
-              '${fmt.format(d['montant'] ?? 0)} CFA',
-              d['signee'] == true ? 'Signée' : 'Non signée',
-            ])
-                .toList(),
-          ),
-          pw.SizedBox(height: 6),
-          _pdfTotalRow(
-              'TOTAL DISTRIBUTIONS',
-              '${fmt.format(totalDistrib)} CFA',
-              PdfColors.green800, PdfColors.green50, PdfColors.green200),
-          if (recus.any((r) => r != null)) ...[
+        // ─ Distributions, une section par année ─────────────
+        if (type == 'complet' || type == 'distributions')
+          for (final e in grouperParAnnee(_distributions, 'date_distribution').entries) ...[
             pw.SizedBox(height: 16),
-            _pdfSectionTitle('REÇUS SIGNÉS', PdfColors.green700),
-            for (final r in recus.whereType<Map<String, dynamic>>()) pdfRecuDistribution(r),
+            _pdfSectionTitle(e.key == 0 ? 'DISTRIBUTIONS' : 'DISTRIBUTIONS ${e.key}', PdfColors.green700),
+            pw.SizedBox(height: 6),
+            _pdfTable(
+              headers: ['Date', 'Note', 'Montant', 'Signature'],
+              rows: e.value
+                  .map((d) => [
+                d['date_distribution']?.toString() ?? '—',
+                (d['note'] as String?)?.isNotEmpty == true ? d['note'].toString() : '—',
+                '${fmt.format(d['montant'] ?? 0)} CFA',
+                d['signee'] == true ? 'Signée' : 'Non signée',
+              ])
+                  .toList(),
+            ),
+            pw.SizedBox(height: 6),
+            _pdfTotalRow(
+                e.key == 0 ? 'TOTAL DISTRIBUTIONS' : 'TOTAL DISTRIBUTIONS ${e.key}',
+                '${fmt.format(totalDistributions(e.value))} CFA',
+                PdfColors.green800, PdfColors.green50, PdfColors.green200),
           ],
+        if (recus.any((r) => r != null)) ...[
+          pw.SizedBox(height: 16),
+          _pdfSectionTitle('REÇUS SIGNÉS', PdfColors.green700),
+          for (final r in recus.whereType<Map<String, dynamic>>()) pdfRecuDistribution(r),
         ],
 
-        // ─ Sanctions ────────────────────────────────────────
-        if ((type == 'complet' || type == 'sanctions') &&
-            _sanctions.isNotEmpty) ...[
-          pw.SizedBox(height: 16),
-          _pdfSectionTitle('SANCTIONS', PdfColors.red700),
-          pw.SizedBox(height: 6),
-          _pdfTable(
-            headers: ['Date', 'Motif', 'Montant', 'Statut'],
-            rows: _sanctions
-                .map((s) => [
-              s['date_sanction']?.toString() ?? '—',
-              (s['motif']?.toString() ?? '')
-                  .replaceAll('_', ' '),
-              '${fmt.format(s['montant'] ?? 0)} CFA',
-              libelleSanction(s),
-            ])
-                .toList(),
-            statusColIndex: 3,
-          ),
-          pw.SizedBox(height: 6),
-          _pdfTotalRow(
-              'TOTAL SANCTIONS',
-              '${fmt.format(totalSanctions)} CFA',
-              PdfColors.red800, PdfColors.red50, PdfColors.red200),
-        ],
+        // ─ Sanctions, une section par année ─────────────────
+        if (type == 'complet' || type == 'sanctions')
+          for (final e in grouperParAnnee(_sanctions, 'date_sanction').entries) ...[
+            pw.SizedBox(height: 16),
+            _pdfSectionTitle(e.key == 0 ? 'SANCTIONS' : 'SANCTIONS ${e.key}', PdfColors.red700),
+            pw.SizedBox(height: 6),
+            _pdfTable(
+              headers: ['Date', 'Motif', 'Montant', 'Statut'],
+              rows: e.value
+                  .map((s) => [
+                s['date_sanction']?.toString() ?? '—',
+                (s['motif']?.toString() ?? '')
+                    .replaceAll('_', ' '),
+                '${fmt.format(s['montant'] ?? 0)} CFA',
+                libelleSanction(s),
+              ])
+                  .toList(),
+              statusColIndex: 3,
+            ),
+            pw.SizedBox(height: 6),
+            _pdfTotalRow(
+                e.key == 0 ? 'TOTAL SANCTIONS' : 'TOTAL SANCTIONS ${e.key}',
+                '${fmt.format(totalSanctionsComptees(e.value))} CFA',
+                PdfColors.red800, PdfColors.red50, PdfColors.red200),
+          ],
 
         // Demande du chef : le solde de l'année se lit tout en bas, sous les signatures.
         if (_data?['membre'] is Map) ...[
@@ -1303,8 +1325,6 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
   @override
   Widget build(BuildContext context) {
     final m = widget.membre;
-    final totalDistrib   = _distributions.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
-    final totalSanctions = _sanctions.where(sanctionComptee).fold(0, (s, s2) => s + (s2['montant'] as int? ?? 0));
 
     return DefaultTabController(
       length: 4,
@@ -1401,49 +1421,47 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                   ),
                   _ongletListe(
                     exportType: 'distributions',
-                    ledger: _Ledger(
+                    vide: _distributions.isEmpty,
+                    blocs: _blocsParAnnee(
+                      lignes: _distributions,
+                      cleDate: 'date_distribution',
                       empty: 'Aucune distribution',
-                      rows: [
-                        for (final d in _distributions)
-                          _LedgerRow(
-                            icon: Icons.south_west_rounded,
-                            title: (d['note'] as String?)?.isNotEmpty == true ? d['note'] as String : 'Distribution',
-                            subtitle: 'Le ${d['date_distribution'] ?? ''}',
-                            amount: '${_fmt.format(d['montant'] ?? 0)} CFA',
-                            pill: d['signee'] == true
-                                ? const StatusPill(label: 'Signée', color: AppColors.success)
-                                : const StatusPill(label: 'Non signée', color: AppColors.warning),
-                            onTap: d['id'] is int
-                                ? () => voirRecu(context, d['id'] as int)
-                                : null,
-                          ),
-                      ],
+                      ligne: (d) => _LedgerRow(
+                        icon: Icons.south_west_rounded,
+                        title: (d['note'] as String?)?.isNotEmpty == true ? d['note'] as String : 'Distribution',
+                        subtitle: 'Le ${d['date_distribution'] ?? ''}',
+                        amount: '${_fmt.format(d['montant'] ?? 0)} CFA',
+                        pill: d['signee'] == true
+                            ? const StatusPill(label: 'Signée', color: AppColors.success)
+                            : const StatusPill(label: 'Non signée', color: AppColors.warning),
+                        onTap: d['id'] is int ? () => voirRecu(context, d['id'] as int) : null,
+                      ),
                       totalLabel: 'Total reçu',
-                      total: '${_fmt.format(totalDistrib)} CFA',
+                      total: totalDistributions,
                       totalColor: AppColors.navy,
                     ),
                   ),
                   _ongletListe(
                     exportType: 'sanctions',
-                    ledger: _Ledger(
+                    vide: _sanctions.isEmpty,
+                    blocs: _blocsParAnnee(
+                      lignes: _sanctions,
+                      cleDate: 'date_sanction',
                       empty: 'Aucune sanction',
-                      rows: [
-                        for (final s in _sanctions)
-                          _LedgerRow(
-                            icon: Icons.gavel_rounded,
-                            title: (s['motif'] as String? ?? '').replaceAll('_', ' '),
-                            subtitle: '${s['date_sanction'] ?? ''}',
-                            amount: '${_fmt.format(s['montant'] ?? 0)} CFA',
-                            muted: !sanctionComptee(s),
-                            pill: StatusPill(
-                                label: libelleSanction(s),
-                                color: s['statut'] == 'paye'
-                                    ? AppColors.success
-                                    : sanctionComptee(s) ? AppColors.warning : AppColors.textMuted),
-                          ),
-                      ],
+                      ligne: (s) => _LedgerRow(
+                        icon: Icons.gavel_rounded,
+                        title: (s['motif'] as String? ?? '').replaceAll('_', ' '),
+                        subtitle: '${s['date_sanction'] ?? ''}',
+                        amount: '${_fmt.format(s['montant'] ?? 0)} CFA',
+                        muted: !sanctionComptee(s),
+                        pill: StatusPill(
+                            label: libelleSanction(s),
+                            color: s['statut'] == 'paye'
+                                ? AppColors.success
+                                : sanctionComptee(s) ? AppColors.warning : AppColors.textMuted),
+                      ),
                       totalLabel: 'Total sanctions',
-                      total: '${_fmt.format(totalSanctions)} CFA',
+                      total: totalSanctionsComptees,
                       totalColor: AppColors.danger,
                     ),
                   ),
@@ -1536,10 +1554,10 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
     );
   }
 
-  Widget _ongletListe({required _Ledger ledger, String? exportType}) => ListView(
+  Widget _ongletListe({_Ledger? ledger, List<Widget>? blocs, bool vide = false, String? exportType}) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          if (exportType != null && ledger.rows.isNotEmpty)
+          if (exportType != null && !vide && (ledger == null || ledger.rows.isNotEmpty))
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
@@ -1552,9 +1570,43 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                 label: const Text('Exporter cette liste'),
               ),
             ),
-          ledger,
+          if (ledger != null) ledger,
+          ...?blocs,
         ],
       );
+
+  // Un bloc par année, chacun avec son total : le solde du membre ne vaut que pour une année.
+  List<Widget> _blocsParAnnee({
+    required List<Map<String, dynamic>> lignes,
+    required String cleDate,
+    required String empty,
+    required _LedgerRow Function(Map<String, dynamic>) ligne,
+    required String totalLabel,
+    required int Function(List<Map<String, dynamic>>) total,
+    required Color totalColor,
+  }) {
+    final groupes = grouperParAnnee(lignes, cleDate);
+    if (groupes.isEmpty) {
+      return [_Ledger(rows: const [], empty: empty, totalLabel: totalLabel, total: '', totalColor: totalColor)];
+    }
+    return [
+      for (final e in groupes.entries) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          child: Text(e.key == 0 ? 'Sans date' : 'Année ${e.key}',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.navy)),
+        ),
+        _Ledger(
+          rows: e.value.map(ligne).toList(),
+          empty: empty,
+          totalLabel: e.key == 0 ? totalLabel : '$totalLabel ${e.key}',
+          total: '${_fmt.format(total(e.value))} CFA',
+          totalColor: totalColor,
+        ),
+        const SizedBox(height: 8),
+      ],
+    ];
+  }
 
   void _showIdentite() {
     final m = widget.membre;
