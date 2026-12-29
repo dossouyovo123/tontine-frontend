@@ -63,14 +63,6 @@ class _MembresPageState extends State<MembresPage> {
     }
   }
 
-  Future<void> _reinscrire(Membre membre) async {
-    final m = await Navigator.push<Membre>(context,
-        MaterialPageRoute(builder: (_) => FormulaireMembrePage(membre: membre, reinscription: true)));
-    if (m == null || !mounted) return;
-    showAppSnack(context, '${m.nom} réinscrit pour ${m.anneeRegistre ?? _anneeCourante} · N° #${m.numRegistre}');
-    _changerAnnee(_annee);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -417,7 +409,7 @@ class _MembresPageState extends State<MembresPage> {
           icon: Icons.person_search_rounded,
           title: 'Aucun membre trouvé',
           message: !_passe && _base.isEmpty
-              ? 'Personne n\'est encore inscrit pour $_annee. Les anciens membres se réinscrivent depuis le registre ${_annee - 1}.'
+              ? 'Personne n\'est encore inscrit pour $_annee. Pour réinscrire un ancien membre, tapez son nom dans « Nouveau membre ».'
               : 'Modifiez la recherche ou le filtre.',
         ),
       ];
@@ -432,7 +424,6 @@ class _MembresPageState extends State<MembresPage> {
             onTap: () => Navigator.push(
                 context, MaterialPageRoute(builder: (_) => MembreProfilPage(membre: m))),
             onMore: () => _showActions(m),
-            onReinscrire: _passe && m.peutReinscrire ? () => _reinscrire(m) : null,
           ),
         ),
     ];
@@ -476,8 +467,7 @@ class _MembreRow extends StatelessWidget {
   final Membre membre;
   final VoidCallback onTap;
   final VoidCallback onMore;
-  final VoidCallback? onReinscrire;
-  const _MembreRow({required this.membre, required this.onTap, required this.onMore, this.onReinscrire});
+  const _MembreRow({required this.membre, required this.onTap, required this.onMore});
 
   @override
   Widget build(BuildContext context) {
@@ -513,15 +503,6 @@ class _MembreRow extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
               const SizedBox(height: 8),
               StatusPill(label: statut.label, color: statut.color),
-              if (onReinscrire != null) ...[
-                const SizedBox(height: 8),
-                FilledButton.tonalIcon(
-                  onPressed: onReinscrire,
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 36), visualDensity: VisualDensity.compact),
-                  icon: const Icon(Icons.how_to_reg_rounded, size: 18),
-                  label: const Text('Réinscrire'),
-                ),
-              ],
             ]),
           ),
           const SizedBox(width: 8),

@@ -42,6 +42,6 @@ void main() {
     expect(find.text('Registre ${annee - 1}'), findsOneWidget);
     expect(find.text('Ancien Parti'), findsOneWidget);
     expect(find.text('Nouveau Venu'), findsNothing);
-    expect(find.text('Réinscrire'), findsNWidgets(2));
+    expect(find.text('Réinscrire'), findsNothing, reason: 'la réinscription passe par « Nouveau membre »');
   });
 }
