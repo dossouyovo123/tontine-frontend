@@ -48,4 +48,20 @@ void main() {
     expect(store.estDuSemaine(8, 52), isTrue);
     expect(store.estDuSemaine(9, 51), isTrue);
   });
+
+  test('un membre absent de la semaine du serveur (pas inscrit cette année) n\'est pas à encaisser', () {
+    final store = TontineStore()..reset();
+    store.membres = [
+      Membre(id: 1, numRegistre: 1, nom: 'Afi', telephone: '97', profession: 'X', dateInscription: '07/03/2026'),
+      Membre(id: 10, numRegistre: 1, nom: 'José', telephone: '97', profession: 'X', dateInscription: '29/12/2026'),
+    ];
+
+    store.appliquerSemaine(52, [
+      {'membre_id': 1, 'statut': 'impaye'},
+    ]);
+
+    expect(store.estDuSemaine(1, 52), isTrue);
+    expect(store.estDuSemaine(10, 52), isFalse);
+    store.membres = [];
+  });
 }

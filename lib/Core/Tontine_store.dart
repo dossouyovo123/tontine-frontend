@@ -833,8 +833,20 @@ class TontineStore extends ChangeNotifier {
   Future<void> chargerCotisationsSemaine([int? semaine]) async {
     final s = semaine ?? semaineCourante;
     try {
-      final res   = await ApiService().getCotisationsSemaine(s);
-      final items = (res['membres'] as List? ?? []);
+      final res = await ApiService().getCotisationsSemaine(s);
+      appliquerSemaine(s, (res['membres'] as List? ?? []));
+    } catch (e) {
+      debugPrint("Erreur chargement cotisations: $e");
+    }
+  }
+
+  /// Applique la grille de la semaine [s] renvoyée par le serveur. Un membre qui n'y figure pas
+  /// (pas inscrit au registre de cette année) n'a rien à payer cette semaine.
+  void appliquerSemaine(int s, List items) {
+      final presents = {for (final item in items) item['membre_id'] as int};
+      for (final m in membres) {
+        if (!presents.contains(m.id)) cotisationsParMembre.putIfAbsent(m.id, () => {})[s] = 'non_du';
+      }
 
       for (final item in items) {
         final mid    = item['membre_id'] as int;
@@ -894,9 +906,6 @@ class TontineStore extends ChangeNotifier {
         }
       }
       notifyListeners();
-    } catch (e) {
-      debugPrint("Erreur chargement cotisations: $e");
-    }
   }
 
   Future<void> chargerHistoriqueMembre(int membreId) async {
