@@ -693,6 +693,7 @@ class TontineStore extends ChangeNotifier {
         versesPartiels[membreId]?.remove(s);
       }
       if (statut == 'paye') {
+        retards[membreId]?.remove(s);
         cotisationsSemaines.putIfAbsent(membreId, () => {}).add(s);
       } else {
         cotisationsSemaines[membreId]?.remove(s);
@@ -713,6 +714,10 @@ class TontineStore extends ChangeNotifier {
   /// Dernière semaine payée d'avance d'affilée après la semaine affichée (null si aucune).
   Map<int, int> avances = {};
   int? avanceJusquA(int membreId) => avances[membreId];
+
+  /// Semaines en retard d'un membre (le serveur les fait payer avant la semaine choisie).
+  Map<int, List<int>> retards = {};
+  List<int> retardsDe(int membreId) => retards[membreId] ?? const [];
 
   void _recalculerAvance(int membreId, int semaine) {
     var s = semaine;
@@ -735,6 +740,7 @@ class TontineStore extends ChangeNotifier {
     encaissements         = {};
     versesPartiels        = {};
     avances               = {};
+    retards                = {};
     restesDuMois          = {};
     isLoading             = false;
     errorMsg              = null;
@@ -875,6 +881,8 @@ class TontineStore extends ChangeNotifier {
         } else {
           restesDuMois.remove(mid);
         }
+
+        retards[mid] = [for (final r in (item['retards'] as List? ?? const [])) r as int];
 
         final avance = item['avance_jusqu_a'] as int?;
         if (avance != null) {

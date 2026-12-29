@@ -10,7 +10,8 @@ import 'CotisationsPage.dart';
 
 /// Encaissement de la semaine en cours : un seul geste par membre.
 class EncaissementPage extends StatefulWidget {
-  const EncaissementPage({super.key});
+  final Future<Map<String, dynamic>> Function(int membreId, int semaine, int? montant)? encaisserApi;
+  const EncaissementPage({super.key, this.encaisserApi});
 
   @override
   State<EncaissementPage> createState() => _EncaissementPageState();
@@ -89,15 +90,19 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
   Future<void> _encaisser(Membre m, {int? montant}) async {
     final sem = _sem;
     final verse = montant ?? _store.resteAPayer(m, sem);
+    if (!await _confirmerRetards(m, sem, verse)) return;
+    String? resumeAilleurs;
     setState(() => _enCours.add(m.id));
     try {
-      final res = await ApiService().encaisser(membreId: m.id, numSemaine: sem, montant: montant);
+      final res = await (widget.encaisserApi ??
+          (id, s, mt) => ApiService().encaisser(membreId: id, numSemaine: s, montant: mt))(m.id, sem, montant);
       final id = res['id'] as int?;
       if (id != null) _store.saveCotisationId(m.id, sem, id);
       _store.appliquerVersement(m.id, sem, res);
       if (m.estMensuel) _store.chargerCotisationsSemaine(); // le reste du mois a changé
       final prelevement = (res['prelevement'] as Map?)?['montant'] as int?;
       final semAnnulable = res['num_semaine'] as int? ?? sem;
+      if (!_store.aPayeSemaine(m.id, sem)) resumeAilleurs = _resumeVersement(m, res, montant ?? verse);
       _snackAnnulable(
           _resumeVersement(m, res, montant ?? verse) +
               (prelevement != null ? ' · prélèvement de ${_fmt.format(prelevement)} F' : ''),
@@ -115,6 +120,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     } finally {
       if (mounted) setState(() => _enCours.remove(m.id));
     }
+    if (resumeAilleurs != null && mounted) await _montrerOuEstAlleLArgent(m, sem, resumeAilleurs);
   }
 
   Future<void> _annuler(Membre m, int sem, {String? motif}) async {
@@ -140,6 +146,45 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
+  /// Les retards passent avant la semaine choisie : l'admin doit le savoir avant d'encaisser.
+  Future<bool> _confirmerRetards(Membre m, int sem, int verse) async {
+    final retards = _store.retardsDe(m.id);
+    if (retards.isEmpty || m.estMensuel) return true;
+    final mise = m.montantCotisation;
+    final couvertes = mise > 0 ? verse ~/ mise : 0;
+    if (couvertes > retards.length) return true; // assez pour les retards et la semaine choisie
+    final semaines = retards.take(couvertes == 0 ? 1 : couvertes).toList();
+    final cible = semaines.length == 1
+        ? 'la semaine ${semaines.first}'
+        : 'les semaines ${semaines.take(semaines.length - 1).join(', ')} et ${semaines.last}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Semaines en retard'),
+        content: Text(
+            '${m.nom} a ${retards.length} semaine${retards.length > 1 ? 's' : ''} en retard '
+            '(la plus ancienne : semaine ${retards.first}).\n\n'
+            'Ce paiement de ${_fmt.format(verse)} F paiera d\'abord $cible${couvertes == 0 ? ' (en partie)' : ''}, '
+            'pas la semaine $sem.\n\n'
+            'La semaine $sem restera à payer tant que les retards ne sont pas réglés.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Encaisser quand même')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _montrerOuEstAlleLArgent(Membre m, int sem, String resume) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Paiement enregistré'),
+          content: Text('$resume\n\nLa semaine $sem reste à payer.'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Compris'))],
+        ),
+      );
+
   /// Résume où est allé l'argent : retards, semaine choisie, avance.
   String _resumeVersement(Membre m, Map<String, dynamic> res, int verse) {
     final morceaux = (res['repartition'] as List?)?.cast<Map<String, dynamic>>() ?? [res];
@@ -147,7 +192,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     if (morceaux.length <= 1) {
       final reste = res['reste'] as int? ?? 0;
       final s = res['num_semaine'] as int? ?? _sem;
-      final retard = s < _sem ? ' · retard S$s' : '';
+      final retard = s < _sem ? ' · semaine $s payée (retard)' : '';
       return reste > 0
           ? '${m.nom} · ${_fmt.format(total)} F versés$retard · reste ${_fmt.format(reste)} F'
           : '${m.nom} · ${_fmt.format(total)} F encaissés$retard';

@@ -64,4 +64,22 @@ void main() {
     expect(store.estDuSemaine(10, 52), isFalse);
     store.membres = [];
   });
+
+  test('les retards de la semaine sont gardés et se vident quand ils sont payés', () {
+    final store = TontineStore()..reset();
+    store.appliquerSemaine(52, [
+      {'membre_id': 7, 'statut': 'impaye', 'retards': [18, 23, 24]},
+      {'membre_id': 8, 'statut': 'impaye', 'retards': []},
+    ]);
+    expect(store.retardsDe(7), [18, 23, 24]);
+    expect(store.retardsDe(8), isEmpty);
+
+    store.appliquerVersement(7, 52, {
+      'repartition': [
+        {'id': 1, 'num_semaine': 18, 'statut': 'paye', 'montant': 5000},
+        {'id': 2, 'num_semaine': 23, 'statut': 'partiel', 'montant': 2000},
+      ],
+    });
+    expect(store.retardsDe(7), [23, 24]);
+  });
 }
