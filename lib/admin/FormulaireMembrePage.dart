@@ -12,7 +12,8 @@ class FormulaireMembrePage extends StatefulWidget {
   final Membre? membre;
   /// Réinscription d'un ancien membre au registre de la nouvelle année : seuls la tontine et le paiement se choisissent.
   final bool reinscription;
-  const FormulaireMembrePage({super.key, this.membre, this.reinscription = false});
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> data)? creer;
+  const FormulaireMembrePage({super.key, this.membre, this.reinscription = false, this.creer});
 
   @override
   State<FormulaireMembrePage> createState() => _FormulaireMembrePageState();
@@ -115,11 +116,12 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
       'frequence': _frequence,
     };
     setState(() => _enCours = true);
+    Membre? aReinscrire;
     try {
       final res = widget.reinscription
           ? await ApiService().reinscrireMembre(widget.membre!.id, data)
           : _creation
-              ? await ApiService().creerMembre(data)
+              ? await (widget.creer ?? ApiService().creerMembre)(data)
               : await ApiService().modifierMembre(widget.membre!.id, data);
       if (_creation) await _brouillon.effacer();
       final membre = Membre.fromJson(res);
@@ -134,12 +136,40 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
       }
       if (mounted) Navigator.pop(context, membre);
     } on ApiException catch (e) {
-      if (mounted) showAppSnack(context, e.firstError ?? e.message, error: true);
+      final existant = e.body?['membre_existant'];
+      if (_creation && existant is Map<String, dynamic> && existant['peut_reinscrire'] == true) {
+        aReinscrire = Membre.fromJson(existant);
+      } else if (mounted) {
+        showAppSnack(context, e.firstError ?? e.message, error: true);
+      }
     } catch (_) {
       if (mounted) showAppSnack(context, 'Impossible de joindre le serveur.', error: true);
     } finally {
       if (mounted) setState(() => _enCours = false);
     }
+    if (aReinscrire != null && mounted) await _proposerReinscription(aReinscrire);
+  }
+
+  // Un ancien membre ne se recrée pas : on bascule sur sa réinscription, il garde sa fiche et son historique.
+  Future<void> _proposerReinscription(Membre ancien) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Membre déjà connu'),
+        content: Text('${ancien.nom} est déjà membre (registre ${ancien.anneeRegistre ?? ''}). '
+            'Le réinscrire au registre $_anneeRegistre ?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Réinscrire pour $_anneeRegistre')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _brouillon.effacer();
+    if (!mounted) return;
+    final membre = await Navigator.push<Membre>(context,
+        MaterialPageRoute(builder: (_) => FormulaireMembrePage(membre: ancien, reinscription: true)));
+    if (membre != null && mounted) Navigator.pop(context, membre);
   }
 
   @override

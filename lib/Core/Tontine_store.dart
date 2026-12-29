@@ -160,7 +160,8 @@ class ApiService {
       await clearToken();
       onSessionExpiree?.call();
     }
-    throw ApiException(r.statusCode, data['message'] ?? 'Erreur', data['errors']);
+    throw ApiException(r.statusCode, data['message'] ?? 'Erreur', data['errors'],
+        data is Map<String, dynamic> ? data : null);
   }
 // ── Bénéfices ─────────────────────────────────────────────────
   Future<Map<String, dynamic>> getBenefices({int? annee}) async =>
@@ -513,8 +514,10 @@ class ApiException implements Exception {
   final int     statusCode;
   final String  message;
   final dynamic errors;
+  /// Réponse complète, pour les champs en plus des erreurs (ex. membre_existant).
+  final Map<String, dynamic>? body;
 
-  ApiException(this.statusCode, this.message, [this.errors]);
+  ApiException(this.statusCode, this.message, [this.errors, this.body]);
 
   @override String toString() => message;
   bool get isUnauthorized => statusCode == 401;

@@ -111,4 +111,32 @@ void main() {
     expect(find.textContaining('Réinscrire pour'), findsOneWidget);
     expect(find.text('Autre montant'), findsOneWidget);
   });
+
+  testWidgets('un nom déjà connu propose de réinscrire ce membre', (tester) async {
+    final annee = anneeRegistre(DateTime.now());
+    final ancien = {
+      'id': 9, 'num_registre': 4, 'nom': 'Afi', 'telephone': '97', 'profession': 'X',
+      'date_inscription': '07/03/2026', 'annee_registre': annee - 1, 'peut_reinscrire': true,
+    };
+    await monter(tester,
+        page: FormulaireMembrePage(
+          creer: (_) async => throw ApiException(422, 'Ce membre existe déjà : réinscrivez-le depuis sa fiche.',
+              {'nom': ['Ce membre existe déjà : réinscrivez-le depuis sa fiche.']}, {'membre_existant': ancien}),
+        ));
+
+    await tester.enterText(find.widgetWithText(TextField, 'Nom complet *'), 'afi');
+    await tester.enterText(find.widgetWithText(TextField, 'Profession *'), 'X');
+    await tester.tap(find.text('Petits'));
+    await tester.pump();
+    await tester.tap(find.text('${NumberFormat('#,###', 'fr_FR').format(1700)} F'));
+    await tester.pump();
+    await tester.tap(find.text('Inscrire le membre'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Afi est déjà membre'), findsOneWidget);
+    await tester.tap(find.text('Réinscrire pour $annee'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Réinscrire Afi'), findsOneWidget);
+  });
 }
