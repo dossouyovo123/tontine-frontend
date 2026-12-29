@@ -17,13 +17,13 @@ void main() {
     tester.view.physicalSize = const Size(1600, 3600);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final annee = anneeRegistre(DateTime.now());
+    final annee = 2027;
     TontineStore().membres = [_m(1, 1, 'Nouveau Venu', annee), _m(2, 2, 'Ancien Resté', annee - 1, reinscrire: true)];
     final demandees = <int>[];
 
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.light,
-      home: MembresPage(chargerRegistre: (a) async {
+      home: MembresPage(aujourdhui: DateTime(2027, 3, 10), chargerRegistre: (a) async {
         demandees.add(a);
         return [_m(2, 2, 'Ancien Resté', a, reinscrire: true), _m(3, 1, 'Ancien Parti', a, reinscrire: true)];
       }),
@@ -43,5 +43,33 @@ void main() {
     expect(find.text('Ancien Parti'), findsOneWidget);
     expect(find.text('Nouveau Venu'), findsNothing);
     expect(find.text('Réinscrire'), findsNothing, reason: 'la réinscription passe par « Nouveau membre »');
+  });
+
+  testWidgets('entre la dernière semaine et le 1er janvier, la page reste sur le registre de l\'année en cours', (tester) async {
+    await initializeDateFormatting('fr_FR', null);
+    tester.view.physicalSize = const Size(1600, 3600);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    TontineStore().membres = [_m(1, 1, 'Inscrit Fin Decembre', 2027)];
+    final demandees = <int>[];
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: MembresPage(aujourdhui: DateTime(2026, 12, 29), chargerRegistre: (a) async {
+        demandees.add(a);
+        return [_m(2, 5, 'ABALLO Gilbert', a)];
+      }),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Registre 2026'), findsOneWidget);
+    expect(demandees, [2026]);
+    expect(find.text('ABALLO Gilbert'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Registre suivant'));
+    await tester.pump();
+    expect(find.text('Registre 2027'), findsOneWidget);
+    expect(find.text('Inscrit Fin Decembre'), findsOneWidget);
   });
 }

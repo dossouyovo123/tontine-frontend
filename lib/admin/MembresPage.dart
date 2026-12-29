@@ -21,7 +21,8 @@ final _fmt = NumberFormat('#,###', 'fr_FR');
 class MembresPage extends StatefulWidget {
   /// Registre d'une année passée ; injectable pour les tests.
   final Future<List<Membre>> Function(int annee)? chargerRegistre;
-  const MembresPage({super.key, this.chargerRegistre});
+  final DateTime? aujourdhui;
+  const MembresPage({super.key, this.chargerRegistre, this.aujourdhui});
   @override
   State<MembresPage> createState() => _MembresPageState();
 }
@@ -30,8 +31,11 @@ class _MembresPageState extends State<MembresPage> {
   String _searchQuery = '';
   String _filterType  = 'Tous';
   // Chaque année a son registre : on ouvre sur celui de l'année, les précédents restent consultables.
-  final int _anneeCourante = anneeRegistre(DateTime.now());
-  late int _annee = _anneeCourante;
+  late final DateTime _maintenant = widget.aujourdhui ?? DateTime.now();
+  late final int _anneeCourante = anneeRegistre(_maintenant);
+  // Après la semaine 52, les inscriptions vont déjà au registre suivant, mais jusqu'au 31 décembre
+  // la tontine en cours reste celle de l'année : on ouvre sur son registre.
+  late int _annee = _maintenant.year < _anneeCourante ? _maintenant.year : _anneeCourante;
   List<Membre>? _registrePasse;
   String? _erreurRegistre;
 
@@ -67,6 +71,7 @@ class _MembresPageState extends State<MembresPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_passe) _changerAnnee(_annee);
       if (TontineStore().membres.isEmpty) TontineStore().chargerMembres();
       if (TontineStore().tontines.isEmpty) TontineStore().chargerTontines();
     });

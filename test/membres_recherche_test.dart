@@ -17,7 +17,7 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     TontineStore().membres = [_m(3, 'Blaïse Agossou'), _m(12, 'Kossi Mensah')];
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const MembresPage()));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: MembresPage(aujourdhui: DateTime(2027, 3, 10))));
     await tester.pump();
     expect(find.text('TOTAL COTISÉ'), findsOneWidget);
     expect(tester.getTopLeft(find.text('TOTAL COTISÉ')).dy, lessThan(tester.getTopLeft(find.byType(TextField)).dy),
