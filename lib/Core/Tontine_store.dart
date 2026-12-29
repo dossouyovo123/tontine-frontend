@@ -410,20 +410,24 @@ class ApiService {
     required String temoinNom,
     required String temoinNpi,
     required String temoinSignature,
-    required String temoin2Nom,
-    required String temoin2Npi,
-    required String temoin2Signature,
+    String? temoin2Nom,
+    String? temoin2Npi,
+    String? temoin2Signature,
     required String cipMembre,
     required String cipTemoin,
-    required String cipTemoin2,
+    String? cipTemoin2,
     String? note,
   }) async =>
       (await req('POST', '/distributions', body: {
         'membre_id': membreId, 'montant': montant, 'date_distribution': date,
         'signature': signature, 'membre_npi': membreNpi,
         'temoin_nom': temoinNom, 'temoin_npi': temoinNpi, 'temoin_signature': temoinSignature,
-        'temoin2_nom': temoin2Nom, 'temoin2_npi': temoin2Npi, 'temoin2_signature': temoin2Signature,
-        'cip_membre': cipMembre, 'cip_temoin': cipTemoin, 'cip_temoin2': cipTemoin2,
+        // Deuxième témoin facultatif : rien n'est envoyé s'il est absent.
+        if (temoin2Npi != null) ...{
+          'temoin2_nom': temoin2Nom, 'temoin2_npi': temoin2Npi, 'temoin2_signature': temoin2Signature,
+          'cip_temoin2': cipTemoin2,
+        },
+        'cip_membre': cipMembre, 'cip_temoin': cipTemoin,
         if (note != null) 'note': note,
       })) as Map<String, dynamic>;
 

@@ -16,32 +16,35 @@ import '../Core/ui_kit.dart';
 String phraseRecu(String nom) =>
     'Je soussigné $nom, reconnait avoir ramassé en tranche. '
     'Je m\'engage à respecter les articles 14 et 15 du règlement de l\'association. '
-    'J\'accepte, ainsi que mes deux témoins, que la photo de nos cartes CIP soit conservée comme preuve de la remise '
+    'J\'accepte, ainsi que mes témoins, que la photo de nos cartes CIP soit conservée comme preuve de la remise '
     'jusqu\'à un an après la fin de la tontine. '
     'Le présent document lui est délivré pour servir et valoir ce que de droit.';
 
 final _fmt = NumberFormat('#,###', 'fr_FR');
 
-/// Ce que la remise produit : NPI du membre, deux témoins (art. 9) et les trois signatures (PNG en data URL).
+/// Ce que la remise produit : NPI du membre, un ou deux témoins et les signatures (PNG en data URL).
+/// Le deuxième témoin est facultatif (demande du chef) : ses champs sont alors null.
 class RecuSigne {
-  final String signature, membreNpi, temoinNom, temoinNpi, temoinSignature, temoin2Nom, temoin2Npi, temoin2Signature;
-  final String cipMembre, cipTemoin, cipTemoin2;
+  final String signature, membreNpi, temoinNom, temoinNpi, temoinSignature;
+  final String? temoin2Nom, temoin2Npi, temoin2Signature;
+  final String cipMembre, cipTemoin;
+  final String? cipTemoin2;
   const RecuSigne({
     required this.signature,
     required this.membreNpi,
     required this.temoinNom,
     required this.temoinNpi,
     required this.temoinSignature,
-    required this.temoin2Nom,
-    required this.temoin2Npi,
-    required this.temoin2Signature,
+    this.temoin2Nom,
+    this.temoin2Npi,
+    this.temoin2Signature,
     required this.cipMembre,
     required this.cipTemoin,
-    required this.cipTemoin2,
+    this.cipTemoin2,
   });
 }
 
-/// Page plein écran : le membre puis les deux témoins signent sous la phrase du reçu et
+/// Page plein écran : le membre puis son ou ses témoins signent sous la phrase du reçu et
 /// photographient leur carte CIP ; null si on revient en arrière.
 Future<RecuSigne?> signerRecu(BuildContext context,
         {required String nom,
@@ -109,6 +112,11 @@ class _SignerRecuState extends State<_SignerRecu> {
   Future<void> _valider() async {
     FocusScope.of(context).unfocus();
     final npi = _npi.text.trim(), temoinNpi = _temoinNpi.text.trim(), temoin2Npi = _temoin2Npi.text.trim();
+    // Deuxième témoin : facultatif, mais complet dès qu'on a commencé à le remplir.
+    final avecTemoin2 = _temoin2Nom.text.trim().isNotEmpty ||
+        temoin2Npi.isNotEmpty ||
+        !_signatureTemoin2.isEmpty ||
+        _cip['temoin2Cip']!.chemin != null;
     final erreurs = <String, String>{
       if (!_npiValide.hasMatch(npi)) 'npi': 'Le NPI compte 10 chiffres.',
       if (_signature.isEmpty) 'signature': 'Le membre doit signer.',
@@ -118,15 +126,21 @@ class _SignerRecuState extends State<_SignerRecu> {
       else if (temoinNpi == npi)
         'temoinNpi': 'Le témoin doit être une autre personne que le membre.',
       if (_signatureTemoin.isEmpty) 'temoinSignature': 'Le témoin doit signer.',
-      if (_temoin2Nom.text.trim().isEmpty) 'temoin2Nom': 'Le nom du témoin est obligatoire.',
-      if (!_npiValide.hasMatch(temoin2Npi))
-        'temoin2Npi': 'Le NPI compte 10 chiffres.'
-      else if (temoin2Npi == npi)
-        'temoin2Npi': 'Le témoin doit être une autre personne que le membre.'
-      else if (temoin2Npi == temoinNpi)
-        'temoin2Npi': 'Les deux témoins doivent être des personnes différentes.',
-      if (_signatureTemoin2.isEmpty) 'temoin2Signature': 'Le témoin doit signer.',
-      for (final (cle, npiSaisi) in [('cip', npi), ('temoinCip', temoinNpi), ('temoin2Cip', temoin2Npi)])
+      if (avecTemoin2) ...{
+        if (_temoin2Nom.text.trim().isEmpty) 'temoin2Nom': 'Le nom du témoin est obligatoire.',
+        if (!_npiValide.hasMatch(temoin2Npi))
+          'temoin2Npi': 'Le NPI compte 10 chiffres.'
+        else if (temoin2Npi == npi)
+          'temoin2Npi': 'Le témoin doit être une autre personne que le membre.'
+        else if (temoin2Npi == temoinNpi)
+          'temoin2Npi': 'Les deux témoins doivent être des personnes différentes.',
+        if (_signatureTemoin2.isEmpty) 'temoin2Signature': 'Le témoin doit signer.',
+      },
+      for (final (cle, npiSaisi) in [
+        ('cip', npi),
+        ('temoinCip', temoinNpi),
+        if (avecTemoin2) ('temoin2Cip', temoin2Npi),
+      ])
         if (_erreurCip(cle, npiSaisi) case final erreur?) cle: erreur,
     };
     setState(() => _erreurs
@@ -137,8 +151,10 @@ class _SignerRecuState extends State<_SignerRecu> {
     setState(() => _enCours = true);
     final png = await _signature.versPng(_taillePad);
     final pngTemoin = await _signatureTemoin.versPng(_taillePad);
-    final pngTemoin2 = await _signatureTemoin2.versPng(_taillePad);
-    final cips = [for (final c in _cip.values) await photoEnDataUrl(c.chemin!)];
+    final pngTemoin2 = avecTemoin2 ? await _signatureTemoin2.versPng(_taillePad) : null;
+    final cips = [
+      for (final cle in ['cip', 'temoinCip', if (avecTemoin2) 'temoin2Cip']) await photoEnDataUrl(_cip[cle]!.chemin!)
+    ];
     if (!mounted) return;
     if (cips.contains(null)) {
       setState(() {
@@ -155,12 +171,12 @@ class _SignerRecuState extends State<_SignerRecu> {
           temoinNom: _temoinNom.text.trim(),
           temoinNpi: temoinNpi,
           temoinSignature: pngTemoin!,
-          temoin2Nom: _temoin2Nom.text.trim(),
-          temoin2Npi: temoin2Npi,
-          temoin2Signature: pngTemoin2!,
+          temoin2Nom: avecTemoin2 ? _temoin2Nom.text.trim() : null,
+          temoin2Npi: avecTemoin2 ? temoin2Npi : null,
+          temoin2Signature: pngTemoin2,
           cipMembre: cips[0]!,
           cipTemoin: cips[1]!,
-          cipTemoin2: cips[2]!,
+          cipTemoin2: avecTemoin2 ? cips[2] : null,
         ));
   }
 
@@ -316,13 +332,16 @@ class _SignerRecuState extends State<_SignerRecu> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.text)),
             const SizedBox(height: 2),
             const Text(
-                'Deux témoins portant le même nom de famille que le membre (règlement, art. 9). '
-                'Ils répondent de la remise en cas de décès du membre ou de litige.',
+                'Des témoins portant le même nom de famille que le membre (règlement, art. 9). '
+                'Un seul suffit. Ils répondent de la remise en cas de décès du membre ou de litige.',
                 style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
             const SizedBox(height: 12),
             ..._temoin('premier', _temoinNom, _temoinNpi, _signatureTemoin, 'temoin'),
             const SizedBox(height: 20),
-            ..._temoin('second', _temoin2Nom, _temoin2Npi, _signatureTemoin2, 'temoin2'),
+            const Text('Deuxième témoin (facultatif)',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text)),
+            const SizedBox(height: 8),
+            ..._temoin('deuxième', _temoin2Nom, _temoin2Npi, _signatureTemoin2, 'temoin2'),
             const SizedBox(height: 16),
             const Text('Les cartes CIP doivent être lisibles et non expirées ; le NPI lu doit être celui saisi.',
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
@@ -463,7 +482,7 @@ class _Recu extends StatelessWidget {
         const SizedBox(height: 20),
         const Text('Cartes CIP',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.text)),
-        for (final (cle, titre) in [('membre', 'Membre'), ('temoin', 'Premier témoin'), ('temoin2', 'Second témoin')])
+        for (final (cle, titre) in [('membre', 'Membre'), ('temoin', 'Premier témoin'), ('temoin2', 'Deuxième témoin')])
           if (d['cip'][cle] is String) ...[
             const SizedBox(height: 10),
             Text(titre, style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
@@ -483,10 +502,27 @@ class _Recu extends StatelessWidget {
 }
 
 
-/// Bloc « reçu » pour le PDF : phrase, signature du membre, date et admin qui a remis l'argent.
+/// Bloc « reçu » pour le PDF : phrase, puis les signatures du membre et de ses témoins
+/// côte à côte sur une seule rangée, pour que le reçu tienne sur une page.
 pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
   final nom = (d['membre']?['nom'] ?? '').toString();
   final signature = d['signature'] as String?;
+
+  pw.Widget case_(String? png, List<String> lignes) => pw.Expanded(
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Container(
+            height: 56,
+            decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
+            child: png != null && png.startsWith('data:image/png;base64,')
+                ? pw.Image(pw.MemoryImage(base64Decode(png.substring(22))), fit: pw.BoxFit.contain)
+                : null,
+          ),
+          pw.SizedBox(height: 3),
+          for (final l in lignes) pw.Text(l, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+        ]),
+      );
+
+  final signee = signature != null && signature.startsWith('data:image/png;base64,');
   return pw.Container(
     margin: const pw.EdgeInsets.only(top: 10),
     padding: const pw.EdgeInsets.all(12),
@@ -500,52 +536,31 @@ pw.Widget pdfRecuDistribution(Map<String, dynamic> d) {
       pw.SizedBox(height: 6),
       pw.Text((d['recu'] as String?) ?? phraseRecu(nom),
           style: pw.TextStyle(fontSize: 10, fontStyle: pw.FontStyle.italic, lineSpacing: 2)),
-      pw.SizedBox(height: 8),
-      if (signature != null && signature.startsWith('data:image/png;base64,'))
-        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Container(
-            width: 180,
-            height: 70,
-            decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
-            child: pw.Image(pw.MemoryImage(base64Decode(signature.substring(22))), fit: pw.BoxFit.contain),
-          ),
-          pw.SizedBox(width: 12),
-          pw.Expanded(
-            child: pw.Text(
-                [
-                  'Signature de $nom',
-                  if (d['signee_le'] != null) 'le ${d['signee_le']}',
-                  if (d['remis_par'] != null) 'remis par ${d['remis_par']}',
-                ].join(' · '),
-                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-          ),
+      pw.SizedBox(height: 10),
+      if (signee)
+        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          case_(signature, [
+            'Membre : $nom',
+            if (d['membre_npi'] != null) 'NPI ${d['membre_npi']}',
+          ]),
+          for (final cle in ['temoin', 'temoin2'])
+            if (d[cle] is Map) ...[
+              pw.SizedBox(width: 12),
+              case_(d['${cle}_signature'] as String?, ['Témoin : ${d[cle]['nom']}', 'NPI ${d[cle]['npi']}']),
+            ],
         ])
       else
         pw.Text('Non signée (distribution enregistrée avant la signature électronique).',
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-      if (d['membre_npi'] != null) ...[
-        pw.SizedBox(height: 4),
-        pw.Text('NPI du membre : ${d['membre_npi']}', style: const pw.TextStyle(fontSize: 9)),
+      if (signee && (d['signee_le'] != null || d['remis_par'] != null)) ...[
+        pw.SizedBox(height: 6),
+        pw.Text(
+            [
+              if (d['signee_le'] != null) 'Signé le ${d['signee_le']}',
+              if (d['remis_par'] != null) 'remis par ${d['remis_par']}',
+            ].join(' · '),
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
       ],
-      for (final cle in ['temoin', 'temoin2'])
-        if (d[cle] is Map) ...[
-          pw.SizedBox(height: 8),
-          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-            if ((d['${cle}_signature'] as String?)?.startsWith('data:image/png;base64,') ?? false)
-              pw.Container(
-                width: 180,
-                height: 70,
-                decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
-                child: pw.Image(pw.MemoryImage(base64Decode((d['${cle}_signature'] as String).substring(22))),
-                    fit: pw.BoxFit.contain),
-              ),
-            pw.SizedBox(width: 12),
-            pw.Expanded(
-              child: pw.Text('Témoin : ${d[cle]['nom']} · NPI ${d[cle]['npi']}',
-                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-            ),
-          ]),
-        ],
     ]),
   );
 }

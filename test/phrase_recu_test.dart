@@ -9,7 +9,7 @@ void main() {
   test('le reçu recueille l\'accord pour garder les photos des cartes CIP', () {
     expect(
         phraseRecu('Kossi'),
-        contains('J\'accepte, ainsi que mes deux témoins, que la photo de nos cartes CIP soit conservée '
+        contains('J\'accepte, ainsi que mes témoins, que la photo de nos cartes CIP soit conservée '
             'comme preuve de la remise jusqu\'à un an après la fin de la tontine.'));
   });
 }
