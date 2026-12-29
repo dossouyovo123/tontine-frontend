@@ -120,8 +120,8 @@ void main() {
     };
     await monter(tester,
         page: FormulaireMembrePage(
-          creer: (_) async => throw ApiException(422, 'Ce membre existe déjà : réinscrivez-le depuis sa fiche.',
-              {'nom': ['Ce membre existe déjà : réinscrivez-le depuis sa fiche.']}, {'membre_existant': ancien}),
+          creer: (_) async => throw ApiException(422, 'Afi est déjà membre : réinscrivez-le pour 2027.',
+              {'nom': ['Afi est déjà membre : réinscrivez-le pour 2027.']}, {'membre_existant': ancien}),
         ));
 
     await tester.enterText(find.widgetWithText(TextField, 'Nom complet *'), 'afi');
