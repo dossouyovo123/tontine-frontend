@@ -285,6 +285,9 @@ class ApiService {
   }
 
   // ── Caisse du jour (date au format AAAA-MM-JJ) ───────────
+  Future<Map<String, dynamic>> getPointSamedi(int annee, int semaine) async =>
+      (await req('GET', '/cotisations/point/$semaine?annee=$annee')) as Map<String, dynamic>;
+
   Future<Map<String, dynamic>> getCaisse(String date) async =>
       (await req('GET', '/caisse?date=$date')) as Map<String, dynamic>;
 

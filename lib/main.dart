@@ -20,6 +20,7 @@ import'admin/BeneficePage.dart';
 import 'admin/AdminsPage.dart';
 import 'admin/AuditPage.dart';
 import 'admin/CaissePage.dart';
+import 'admin/PointSamediPage.dart';
 import 'admin/EncaissementPage.dart';
 // ============================================================
 // MAIN
@@ -192,6 +193,12 @@ class AdminMoreMenu extends StatelessWidget {
                     subtitle: 'Comptes, rôles et accès',
                     onTap: () => _ouvrir(context, const AdminsPage())),
               ],
+              ActionTile(
+                  icon: Icons.event_available_rounded,
+                  color: AppColors.success,
+                  title: 'Point du samedi',
+                  subtitle: 'Qui a cotisé, qui est sanctionné',
+                  onTap: () => _ouvrir(context, const PointSamediPage())),
               ActionTile(
                   icon: Icons.account_balance_rounded,
                   color: AppColors.gold,
