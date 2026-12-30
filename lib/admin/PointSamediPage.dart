@@ -45,6 +45,15 @@ String detailCotisant(Map<String, dynamic> c, int annee, int semaine) {
   ].join(' · ')}';
 }
 
+/// Total des sanctions du samedi et part déjà payée (les annulées et mises de côté ne comptent pas).
+String totalSanctions(Map<String, dynamic> point, String devise) {
+  final payees = _liste(point, 'sanctionnes')
+      .where((s) => s['etat'] == null && s['statut'] == 'paye')
+      .fold<int>(0, (t, s) => t + (s['montant'] as int? ?? 0));
+  final total = '${_fmt.format(point['total_sanctions'] ?? 0)} $devise';
+  return payees > 0 ? '$total, dont ${_fmt.format(payees)} $devise payés' : total;
+}
+
 String _motif(Map<String, dynamic> s) {
   final m = '${s['motif'] ?? ''}'.replaceAll('_', ' ');
   return m.isEmpty ? m : m[0].toUpperCase() + m.substring(1);
@@ -206,7 +215,7 @@ class _PointSamediPageState extends State<PointSamediPage> {
             label: 'Total encaissé',
             value: '${_fmt.format(point['total_cotise'] ?? 0)} F',
             caption: calculees
-                ? 'Sanctions : ${_fmt.format(point['total_sanctions'] ?? 0)} F'
+                ? 'Sanctions : ${totalSanctions(point, 'F')}'
                 : 'Sanctions calculées le dimanche à 8 h',
             icon: Icons.event_available_rounded,
           ),
@@ -356,7 +365,7 @@ Future<Uint8List> pdfPointSamedi(Map<String, dynamic> point) async {
       pw.SizedBox(height: 10),
       pw.Text(
           'Total encaissé : ${_fmt.format(point['total_cotise'] ?? 0)} CFA     '
-          '${calculees ? 'Total sanctions : ${_fmt.format(point['total_sanctions'] ?? 0)} CFA' : 'Sanctions pas encore calculées'}',
+          '${calculees ? 'Total sanctions : ${totalSanctions(point, 'CFA')}' : 'Sanctions pas encore calculées'}',
           style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
       ...section('ONT COTISÉ', 'Aucune cotisation.', ['N°', 'Membre', 'Détail', 'Montant'], [
         for (final c in cotisants)

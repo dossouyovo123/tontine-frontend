@@ -116,4 +116,13 @@ void main() {
     final octets = await pdfPointSamedi(p);
     expect(latin1.decode(octets.sublist(0, 4)), '%PDF');
   });
+
+  test('le total des sanctions dit la part déjà payée, sans les annulées', () {
+    Map<String, dynamic> sanction(String statut, [String? etat]) => {'montant': 300, 'statut': statut, 'etat': etat};
+
+    expect(totalSanctions({'total_sanctions': 900,
+      'sanctionnes': [sanction('paye'), sanction('paye'), sanction('en_attente'), sanction('en_attente', 'annulee')]}, 'F'),
+        '900 F, dont 600 F payés');
+    expect(totalSanctions({'total_sanctions': 300, 'sanctionnes': [sanction('en_attente')]}, 'F'), '300 F');
+  });
 }
