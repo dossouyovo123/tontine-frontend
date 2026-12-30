@@ -6,7 +6,10 @@ import '../Core/app_theme.dart';
 import '../Core/ui_kit.dart';
 
 class CotisationsPage extends StatefulWidget {
-  const CotisationsPage({super.key});
+  final Future<Map<String, dynamic>> Function(int membreId, int semaine, int montant)? encaisserApi;
+  final Future<Map<String, dynamic>> Function(int cotisationId, String? motif)? annulerApi;
+  final Future<Map<String, dynamic>> Function(int membreId)? historiqueApi;
+  const CotisationsPage({super.key, this.encaisserApi, this.annulerApi, this.historiqueApi});
   @override
   State<CotisationsPage> createState() => _CotisationsPageState();
 }
@@ -61,7 +64,36 @@ class _CotisationsPageState extends State<CotisationsPage> {
 
   // Dialogues partagés
 
-  Future<bool?> _dialogueEncaissement(Membre membre, int sem) {
+  /// Encaisse cette seule semaine : sans montant, le serveur prendrait tout le mois d'un salarié.
+  Future<Map<String, dynamic>> _encaisserSemaine(Membre m, int sem, int reste) async {
+    final res = await (widget.encaisserApi ??
+        (id, s, mt) => ApiService().encaisser(membreId: id, numSemaine: s, montant: mt))(m.id, sem, reste);
+    TontineStore().appliquerVersement(m.id, TontineStore().semaineCourante, res);
+    return res;
+  }
+
+  /// Un versement annulé peut avoir couvert plusieurs semaines : le serveur les renvoie toutes.
+  Future<Map<String, dynamic>> _annulerVersement(Membre m, int cotId, String motif) async {
+    final res = await (widget.annulerApi ?? (id, mo) => ApiService().annulerCotisation(id, motif: mo))(
+        cotId, motif.isEmpty ? null : motif);
+    TontineStore().appliquerVersement(m.id, TontineStore().semaineCourante, res);
+    return res;
+  }
+
+  void _majHistorique(List<Map<String, dynamic>> historique, Map<String, dynamic> res, Membre m) {
+    for (final p in (res['repartition'] as List? ?? [res]).cast<Map<String, dynamic>>()) {
+      final h = historique.where((h) => h['semaine'] == p['num_semaine']).firstOrNull;
+      if (h == null) continue;
+      final paye = p['statut'] == 'paye';
+      h['paye'] = paye;
+      h['statut'] = paye ? 'paye' : 'impaye';
+      h['montant'] = paye ? p['montant'] : 0;
+      h['reste'] = paye ? 0 : p['reste'] ?? m.montantCotisation;
+      h['cotisation_id'] = p['id'];
+    }
+  }
+
+  Future<bool?> _dialogueEncaissement(Membre membre, int sem, int reste) {
     final dateStr = DateFormat('dd/MM/yyyy').format(TontineStore().dateDuSamedi(sem));
     return showDialog<bool>(
       context: context,
@@ -79,7 +111,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
             child: Column(children: [
               _confirmRow('Semaine', 'N° $sem'),
               _confirmRow('Samedi', dateStr),
-              _confirmRow('Montant', '${_fmt.format(membre.montantCotisation)} F', accent: true),
+              _confirmRow('Montant', '${_fmt.format(reste)} F', accent: true),
             ]),
           ),
         ]),
@@ -121,12 +153,12 @@ class _CotisationsPageState extends State<CotisationsPage> {
     final sem     = store.semaineCourante;
     if (store.aPayeSemaine(membre.id, sem)) { _showDejaPayeDialog(membre); return; }
 
-    final ok = await _dialogueEncaissement(membre, sem);
+    final reste = membre.montantCotisation - store.montantPartiel(membre.id, sem);
+    final ok = await _dialogueEncaissement(membre, sem, reste);
     if (ok != true) return;
     setState(() => _isLoading = true);
     try {
-      await ApiService().encaisser(membreId: membre.id, numSemaine: sem);
-      store.encaisserLocal(membre.id, sem);
+      await _encaisserSemaine(membre, sem, reste);
       _showSnack('${membre.nom} · semaine $sem encaissée');
     } on ApiException catch (e) {
       _erreurEncaissement(e, membre, sem);
@@ -147,8 +179,11 @@ class _CotisationsPageState extends State<CotisationsPage> {
     if (motif == null) return;
     setState(() => _isLoading = true);
     try {
-      if (cotId != null) await ApiService().annulerCotisation(cotId, motif: motif.isEmpty ? null : motif);
-      store.annulerLocal(membre.id, sem);
+      if (cotId != null) {
+        await _annulerVersement(membre, cotId, motif);
+      } else {
+        store.annulerLocal(membre.id, sem);
+      }
       _showSnack('Semaine $sem marquée impayée pour ${membre.nom}');
     } on ApiException catch (e) {
       _showSnack(e.message, error: true);
@@ -217,7 +252,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
             if (loading && historique == null) {
               Future.microtask(() async {
                 try {
-                  final data = await ApiService().getCotisationsMembre(membre.id);
+                  final data = await (widget.historiqueApi ?? ApiService().getCotisationsMembre)(membre.id);
                   final rawCotisations = (data['cotisations'] as List?)
                       ?.cast<Map<String, dynamic>>() ?? [];
 
@@ -234,6 +269,7 @@ class _CotisationsPageState extends State<CotisationsPage> {
                       'paye':          payeFinal,
                       'statut':        payeFinal ? 'paye' : 'impaye',
                       'montant':       payeFinal ? (c['montant'] as int? ?? membre.montantCotisation) : 0,
+                      'reste':         payeFinal ? 0 : membre.montantCotisation - (c['montant'] as int? ?? 0),
                       'cotisation_id': c['id'] as int?,
                     };
                   }).toList();
@@ -434,27 +470,14 @@ class _CotisationsPageState extends State<CotisationsPage> {
         label: 'Encaisser',
         filled: true,
         onTap: () async {
-          final store = TontineStore();
-          final ok = await _dialogueEncaissement(membre, sem);
+          final reste = historique.firstWhere((h) => h['semaine'] == sem)['reste'] as int;
+          final ok = await _dialogueEncaissement(membre, sem, reste);
           if (ok != true) return;
 
           setState(() => _isLoading = true);
           try {
-            final res      = await ApiService().encaisser(membreId: membre.id, numSemaine: sem);
-            final newCotId = res['id'] as int?;
-
-            store.encaisserLocal(membre.id, sem);
-            if (newCotId != null) store.saveCotisationId(membre.id, sem, newCotId);
-
-            final idx = historique.indexWhere((h) => h['semaine'] == sem);
-            if (idx >= 0) {
-              setModal(() {
-                historique[idx]['paye']         = true;
-                historique[idx]['statut']        = 'paye';
-                historique[idx]['montant']       = membre.montantCotisation;
-                historique[idx]['cotisation_id'] = newCotId;
-              });
-            }
+            final res = await _encaisserSemaine(membre, sem, reste);
+            setModal(() => _majHistorique(historique, res, membre));
             _showSnack('${membre.nom} · semaine $sem encaissée');
           } on ApiException catch (e) {
             _erreurEncaissement(e, membre, sem);
@@ -481,17 +504,8 @@ class _CotisationsPageState extends State<CotisationsPage> {
         setState(() => _isLoading = true);
         try {
           if (resolvedCotId != null) {
-            await ApiService().annulerCotisation(resolvedCotId, motif: motif.isEmpty ? null : motif);
-          }
-          store.annulerLocal(membre.id, sem);
-
-          final idx = historique.indexWhere((h) => h['semaine'] == sem);
-          if (idx >= 0) {
-            setModal(() {
-              historique[idx]['paye']   = false;
-              historique[idx]['statut'] = 'impaye';
-              historique[idx]['montant'] = 0;
-            });
+            final res = await _annulerVersement(membre, resolvedCotId, motif);
+            setModal(() => _majHistorique(historique, res, membre));
           }
           _showSnack('Semaine $sem marquée impayée pour ${membre.nom}');
         } on ApiException catch (e) {
