@@ -226,7 +226,7 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
           const SizedBox(height: 8),
           Text(
               _frequence == 'mensuel'
-                  ? 'Paie chaque mois la mise × le nombre de samedis du mois (4 ou 5), au plus tard le dernier samedi.'
+                  ? 'Paie chaque mois les samedis du 2e samedi du mois au 1er samedi du mois suivant, au plus tard ce jour-là.'
                   : 'Paie chaque samedi.',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
         ],

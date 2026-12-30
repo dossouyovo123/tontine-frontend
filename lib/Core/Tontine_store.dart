@@ -560,7 +560,7 @@ class Membre {
   final int?          tontineId;
   final TontineModel? tontine;
   final int           montantCotisation; // montant propre au membre
-  /// 'hebdo' ou 'mensuel' : un salarié paie son mois, au plus tard le dernier samedi.
+  /// 'hebdo' ou 'mensuel' : un salarié paie son mois, au plus tard le 1er samedi du mois suivant.
   final String        frequence;
   /// Année du registre où le membre est inscrit ; chaque année a son registre (numéros repartant de 1).
   final int?          anneeRegistre;
@@ -762,6 +762,12 @@ class TontineStore extends ChangeNotifier {
 
   DateTime dateDuSamedi(int semaine) =>
       premierSamediJanvier.add(Duration(days: (semaine - 1) * 7));
+
+  /// Mois d'un salarié : du 2e samedi du mois au 1er samedi du mois suivant (même règle que le serveur).
+  DateTime moisSalarie(int semaine) {
+    final veille = dateDuSamedi(semaine - 1);
+    return DateTime(veille.year, veille.month);
+  }
 
   int get semaineCourante {
     final debut = premierSamediJanvier;

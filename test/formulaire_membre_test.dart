@@ -70,7 +70,7 @@ void main() {
     await tester.tap(find.text('Par mois'));
     await tester.pump();
 
-    expect(find.text('Paie chaque mois la mise × le nombre de samedis du mois (4 ou 5), au plus tard le dernier samedi.'),
+    expect(find.text('Paie chaque mois les samedis du 2e samedi du mois au 1er samedi du mois suivant, au plus tard ce jour-là.'),
         findsOneWidget);
   });
 

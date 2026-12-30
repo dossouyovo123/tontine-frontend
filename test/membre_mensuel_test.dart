@@ -20,4 +20,17 @@ void main() {
     expect(store.resteAPayer(_membre('mensuel'), 1), 50000);
     expect(store.resteAPayer(_membre('hebdo'), 1), 7000);
   });
+
+  test('le mois d\'un salarié finit au premier samedi du mois suivant', () {
+    final store = TontineStore();
+    final premier = store.premierSamediJanvier;
+    expect(store.moisSalarie(1), DateTime(premier.year - 1, 12));
+    expect(store.moisSalarie(2), DateTime(premier.year, 1));
+
+    // Chaque mois se termine le premier samedi du mois suivant.
+    for (var s = 2; s < 52; s++) {
+      final dernier = store.moisSalarie(s) != store.moisSalarie(s + 1);
+      expect(dernier, store.dateDuSamedi(s).day <= 7, reason: 'semaine $s');
+    }
+  });
 }

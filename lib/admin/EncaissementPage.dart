@@ -145,9 +145,9 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
 
   /// Samedis en retard, du plus récent au plus ancien (hors mois en cours pour un salarié) : semaine -> reste dû.
   Map<int, int> _anciensDus(Membre m, int sem) {
-    final mois = _store.dateDuSamedi(sem).month;
+    final mois = _store.moisSalarie(sem);
     final dus = _store.retardsDe(m.id).entries
-        .where((e) => !m.estMensuel || _store.dateDuSamedi(e.key).month != mois)
+        .where((e) => !m.estMensuel || _store.moisSalarie(e.key) != mois)
         .toList()
       ..sort((a, b) => b.key.compareTo(a.key));
     return Map.fromEntries(dus);
@@ -518,8 +518,8 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
-  // Mois du samedi encaissé, pas du jour : le 1er février, on encaisse encore le samedi 30 janvier.
-  String _moisCourant() => DateFormat('MMMM', 'fr_FR').format(_store.dateDuSamedi(_sem));
+  // Le 6 février, un salarié paie encore janvier.
+  String _moisCourant() => DateFormat('MMMM', 'fr_FR').format(_store.moisSalarie(_sem));
 
   Widget _ligne(Membre m) {
     final paye    = _store.aPayeSemaine(m.id, _sem);
