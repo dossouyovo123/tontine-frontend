@@ -590,6 +590,10 @@ Map<int, List<Map<String, dynamic>>> grouperParAnnee(
   return {for (final a in annees) a: groupes[a]!};
 }
 
+/// Les seules lignes de [annee] : le dossier PDF ne reprend pas les tontines passées.
+List<Map<String, dynamic>> lignesDeLAnnee(List<Map<String, dynamic>> lignes, String cleDate, int annee) =>
+    grouperParAnnee(lignes, cleDate)[annee] ?? const [];
+
 List<String> lignesReglementAbandon(Map r) {
   final f = NumberFormat('#,###', 'fr_FR');
   String cfa(Object? n) => '${f.format(n ?? 0)} CFA';
@@ -768,10 +772,12 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
 
     // Même année que les cotisations et le solde (anneeCycle côté serveur).
     final anneeSolde = [DateTime.now().year, membre.anneeRegistre ?? 0].reduce((a, b) => a > b ? a : b);
-    final totalDistrib = totalDistributions(grouperParAnnee(_distributions, 'date_distribution')[anneeSolde] ?? []);
+    final distributions = lignesDeLAnnee(_distributions, 'date_distribution', anneeSolde);
+    final sanctions = lignesDeLAnnee(_sanctions, 'date_sanction', anneeSolde);
+    final totalDistrib = totalDistributions(distributions);
     // Les images de signature sont servies distribution par distribution.
     final recus = (type == 'complet' || type == 'distributions')
-        ? await Future.wait(_distributions
+        ? await Future.wait(distributions
             .where((d) => d['signee'] == true && d['id'] is int)
             .map((d) => ApiService()
                 .getDistribution(d['id'] as int)
@@ -812,7 +818,7 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                     color: PdfColors.blue800,
                     borderRadius: pw.BorderRadius.circular(6)),
                 child: pw.Text(
-                  type == 'complet' ? 'DOSSIER COMPLET' : type.toUpperCase(),
+                  '${type == 'complet' ? 'DOSSIER COMPLET' : type.toUpperCase()} $anneeSolde',
                   style: pw.TextStyle(
                       color: PdfColors.white,
                       fontWeight: pw.FontWeight.bold,
@@ -1001,9 +1007,9 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
               PdfColors.red800, PdfColors.red50, PdfColors.red200),
         ],
 
-        // ─ Distributions, une section par année ─────────────
+        // ─ Distributions de l'année ─────────────────────────
         if (type == 'complet' || type == 'distributions')
-          for (final e in grouperParAnnee(_distributions, 'date_distribution').entries) ...[
+          for (final e in grouperParAnnee(distributions, 'date_distribution').entries) ...[
             pw.SizedBox(height: 16),
             _pdfSectionTitle(e.key == 0 ? 'DISTRIBUTIONS' : 'DISTRIBUTIONS ${e.key}', PdfColors.green700),
             pw.SizedBox(height: 6),
@@ -1030,9 +1036,9 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
           for (final r in recus.whereType<Map<String, dynamic>>()) pdfRecuDistribution(r),
         ],
 
-        // ─ Sanctions, une section par année ─────────────────
+        // ─ Sanctions de l'année ─────────────────────────────
         if (type == 'complet' || type == 'sanctions')
-          for (final e in grouperParAnnee(_sanctions, 'date_sanction').entries) ...[
+          for (final e in grouperParAnnee(sanctions, 'date_sanction').entries) ...[
             pw.SizedBox(height: 16),
             _pdfSectionTitle(e.key == 0 ? 'SANCTIONS' : 'SANCTIONS ${e.key}', PdfColors.red700),
             pw.SizedBox(height: 6),
@@ -1055,6 +1061,11 @@ class _MembreProfilPageState extends State<MembreProfilPage> {
                 '${fmt.format(totalSanctionsComptees(e.value))} CFA',
                 PdfColors.red800, PdfColors.red50, PdfColors.red200),
           ],
+
+        if ((type == 'distributions' && distributions.isEmpty) || (type == 'sanctions' && sanctions.isEmpty)) ...[
+          pw.SizedBox(height: 16),
+          pw.Text('Aucune ${type == 'sanctions' ? 'sanction' : 'distribution'} en $anneeSolde.'),
+        ],
 
         // Demande du chef : le solde de l'année se lit tout en bas, sous les signatures.
         if (_data?['membre'] is Map) ...[
