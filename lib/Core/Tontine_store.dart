@@ -692,6 +692,8 @@ class TontineStore extends ChangeNotifier {
       cotisationsParMembre.putIfAbsent(membreId, () => {})[s] = statut;
       if (statut == 'partiel') {
         versesPartiels.putIfAbsent(membreId, () => {})[s] = p['montant'] as int? ?? 0;
+        final reste = p['reste'] as int?;
+        if (reste != null && retardsDe(membreId).containsKey(s)) retards[membreId]![s] = reste;
       } else {
         versesPartiels[membreId]?.remove(s);
       }
@@ -718,9 +720,9 @@ class TontineStore extends ChangeNotifier {
   Map<int, int> avances = {};
   int? avanceJusquA(int membreId) => avances[membreId];
 
-  /// Semaines en retard d'un membre (le serveur les fait payer avant la semaine choisie).
-  Map<int, List<int>> retards = {};
-  List<int> retardsDe(int membreId) => retards[membreId] ?? const [];
+  /// membreId -> semaine en retard -> reste dû. Le serveur les paie après la semaine choisie, de la plus récente à la plus ancienne.
+  Map<int, Map<int, int>> retards = {};
+  Map<int, int> retardsDe(int membreId) => retards[membreId] ?? const {};
 
   void _recalculerAvance(int membreId, int semaine) {
     var s = semaine;
@@ -885,7 +887,12 @@ class TontineStore extends ChangeNotifier {
           restesDuMois.remove(mid);
         }
 
-        retards[mid] = [for (final r in (item['retards'] as List? ?? const [])) r as int];
+        final semainesDues = (item['retards'] as List? ?? const []).cast<int>();
+        final restes = (item['retards_restes'] as List? ?? const []).cast<int>();
+        final mise = membres.where((m) => m.id == mid).firstOrNull?.montantCotisation ?? 0;
+        retards[mid] = {
+          for (final (i, r) in semainesDues.indexed) r: i < restes.length ? restes[i] : mise,
+        };
 
         final avance = item['avance_jusqu_a'] as int?;
         if (avance != null) {

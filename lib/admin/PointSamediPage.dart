@@ -28,7 +28,7 @@ String _dateLongue(int annee, int semaine) =>
 List<Map<String, dynamic>> _liste(Map<String, dynamic> point, String cle) =>
     ((point[cle] as List?) ?? const []).cast<Map<String, dynamic>>();
 
-/// Ce que l'argent du samedi a payé : les retards passent avant la semaine du jour.
+/// Ce que l'argent du samedi a payé : la semaine du jour d'abord, puis les retards, puis l'avance.
 String detailCotisant(Map<String, dynamic> c, int annee, int semaine) {
   final semaines = _liste(c, 'semaines');
   if (semaines.isEmpty) {

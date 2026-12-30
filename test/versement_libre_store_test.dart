@@ -68,18 +68,18 @@ void main() {
   test('les retards de la semaine sont gardés et se vident quand ils sont payés', () {
     final store = TontineStore()..reset();
     store.appliquerSemaine(52, [
-      {'membre_id': 7, 'statut': 'impaye', 'retards': [18, 23, 24]},
+      {'membre_id': 7, 'statut': 'impaye', 'retards': [18, 23, 24], 'retards_restes': [5000, 5000, 5000]},
       {'membre_id': 8, 'statut': 'impaye', 'retards': []},
     ]);
-    expect(store.retardsDe(7), [18, 23, 24]);
+    expect(store.retardsDe(7).keys, [18, 23, 24]);
     expect(store.retardsDe(8), isEmpty);
 
     store.appliquerVersement(7, 52, {
       'repartition': [
-        {'id': 1, 'num_semaine': 18, 'statut': 'paye', 'montant': 5000},
-        {'id': 2, 'num_semaine': 23, 'statut': 'partiel', 'montant': 2000},
+        {'id': 1, 'num_semaine': 24, 'statut': 'paye', 'montant': 5000, 'reste': 0},
+        {'id': 2, 'num_semaine': 23, 'statut': 'partiel', 'montant': 2000, 'reste': 3000},
       ],
     });
-    expect(store.retardsDe(7), [23, 24]);
+    expect(store.retardsDe(7), {18: 5000, 23: 3000});
   });
 }

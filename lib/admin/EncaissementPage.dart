@@ -91,7 +91,6 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     final sem = _sem;
     final verse = montant ?? _store.resteAPayer(m, sem);
     if (!await _confirmerRetards(m, sem, verse)) return;
-    String? resumeAilleurs;
     setState(() => _enCours.add(m.id));
     try {
       final res = await (widget.encaisserApi ??
@@ -102,7 +101,6 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       if (m.estMensuel) _store.chargerCotisationsSemaine(); // le reste du mois a changé
       final prelevement = (res['prelevement'] as Map?)?['montant'] as int?;
       final semAnnulable = res['num_semaine'] as int? ?? sem;
-      if (!_store.aPayeSemaine(m.id, sem)) resumeAilleurs = _resumeVersement(m, res, montant ?? verse);
       _snackAnnulable(
           _resumeVersement(m, res, montant ?? verse) +
               (prelevement != null ? ' · prélèvement de ${_fmt.format(prelevement)} F' : ''),
@@ -120,7 +118,6 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     } finally {
       if (mounted) setState(() => _enCours.remove(m.id));
     }
-    if (resumeAilleurs != null && mounted) await _montrerOuEstAlleLArgent(m, sem, resumeAilleurs);
   }
 
   Future<void> _annuler(Membre m, int sem, {String? motif}) async {
@@ -133,7 +130,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     try {
       final res = await ApiService().annulerCotisation(id, motif: ApiService().estPrincipal ? motif : null);
       _store.appliquerVersement(m.id, sem, res);
-      if (m.estMensuel) _store.chargerCotisationsSemaine();
+      _store.chargerCotisationsSemaine(); // les semaines annulées redeviennent des retards
       _snack(res['statut'] == 'partiel'
           ? 'Dernier versement annulé · ${m.nom} revient à ${_fmt.format(res['montant'] ?? 0)} F'
           : 'Encaissement de ${m.nom} annulé');
@@ -146,56 +143,71 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
-  /// Les retards passent avant la semaine choisie : l'admin doit le savoir avant d'encaisser.
+  /// Samedis en retard, du plus récent au plus ancien (hors mois en cours pour un salarié) : semaine -> reste dû.
+  Map<int, int> _anciensDus(Membre m, int sem) {
+    final mois = _store.dateDuSamedi(sem).month;
+    final dus = _store.retardsDe(m.id).entries
+        .where((e) => !m.estMensuel || _store.dateDuSamedi(e.key).month != mois)
+        .toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+    return Map.fromEntries(dus);
+  }
+
+  String _samedis(List<int> semaines) {
+    String jour(int s) => DateFormat('d MMMM', 'fr_FR').format(_store.dateDuSamedi(s));
+    if (semaines.length > 6) return '${semaines.length} samedis, du ${jour(semaines.last)} au ${jour(semaines.first)}';
+    return semaines.map(jour).join(', ');
+  }
+
+  /// Le samedi en cours passe avant les retards : l'admin voit ce qui est payé et ce qui reste dû.
   Future<bool> _confirmerRetards(Membre m, int sem, int verse) async {
-    final retards = _store.retardsDe(m.id);
-    if (retards.isEmpty || m.estMensuel) return true;
-    final mise = m.montantCotisation;
-    final couvertes = mise > 0 ? verse ~/ mise : 0;
-    if (couvertes > retards.length) return true; // assez pour les retards et la semaine choisie
-    final semaines = retards.take(couvertes == 0 ? 1 : couvertes).toList();
-    final cible = semaines.length == 1
-        ? 'la semaine ${semaines.first}'
-        : 'les semaines ${semaines.take(semaines.length - 1).join(', ')} et ${semaines.last}';
+    final dus = _anciensDus(m, sem);
+    if (dus.isEmpty) return true;
+    final duMaintenant = _store.resteAPayer(m, sem);
+    var argent = verse - duMaintenant;
+    final soldes = <int>[];
+    final restants = <int>[];
+    int? entame;
+    for (final e in dus.entries) {
+      if (argent >= e.value) {
+        soldes.add(e.key);
+      } else {
+        if (argent > 0) entame = e.key;
+        restants.add(e.key);
+      }
+      argent = argent > e.value ? argent - e.value : 0;
+    }
+    if (restants.isEmpty) return true;
+    final courant = m.estMensuel ? 'le mois de ${_moisCourant()}' : 'le samedi ${_samedis([sem])}';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Semaines en retard'),
-        content: Text(
-            '${m.nom} a ${retards.length} semaine${retards.length > 1 ? 's' : ''} en retard '
-            '(la plus ancienne : semaine ${retards.first}).\n\n'
-            'Ce paiement de ${_fmt.format(verse)} F paiera d\'abord $cible${couvertes == 0 ? ' (en partie)' : ''}, '
-            'pas la semaine $sem.\n\n'
-            'La semaine $sem restera à payer tant que les retards ne sont pas réglés.'),
+        title: const Text('Samedis en retard'),
+        content: Text([
+          'Ce paiement de ${_fmt.format(verse)} F de ${m.nom} paie '
+              '${verse < duMaintenant ? 'une partie du ${courant.substring(3)}' : courant}.',
+          if (soldes.isNotEmpty) 'Il paie aussi en retard : ${_samedis(soldes)}.',
+          if (entame != null) 'Et une partie du ${_samedis([entame])}.',
+          'Restera dû : ${_samedis(restants)}.',
+        ].join('\n\n')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Encaisser quand même')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Encaisser')),
         ],
       ),
     );
     return ok == true;
   }
 
-  Future<void> _montrerOuEstAlleLArgent(Membre m, int sem, String resume) => showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Paiement enregistré'),
-          content: Text('$resume\n\nLa semaine $sem reste à payer.'),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Compris'))],
-        ),
-      );
-
-  /// Résume où est allé l'argent : retards, semaine choisie, avance.
+  /// Résume où est allé l'argent : semaine choisie, retards, avance.
   String _resumeVersement(Membre m, Map<String, dynamic> res, int verse) {
     final morceaux = (res['repartition'] as List?)?.cast<Map<String, dynamic>>() ?? [res];
     final total = res['verse'] as int? ?? verse;
     if (morceaux.length <= 1) {
       final reste = res['reste'] as int? ?? 0;
-      final s = res['num_semaine'] as int? ?? _sem;
-      final retard = s < _sem ? ' · semaine $s payée (retard)' : '';
       return reste > 0
-          ? '${m.nom} · ${_fmt.format(total)} F versés$retard · reste ${_fmt.format(reste)} F'
-          : '${m.nom} · ${_fmt.format(total)} F encaissés$retard';
+          ? '${m.nom} · ${_fmt.format(total)} F versés · reste ${_fmt.format(reste)} F'
+          : '${m.nom} · ${_fmt.format(total)} F encaissés';
     }
     final payees = [for (final p in morceaux) if (p['statut'] == 'paye') 'S${p['num_semaine']}'];
     final partiel = morceaux.where((p) => p['statut'] == 'partiel').firstOrNull;
@@ -227,7 +239,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
           icon: Icons.timelapse_rounded,
           color: AppColors.warning,
           title: 'Autre montant',
-          subtitle: 'Moins que la mise, ou plus pour payer d\'avance',
+          subtitle: 'Moins que la mise, ou plus pour les retards et l\'avance',
           onTap: () => Navigator.pop(ctx, 'partiel'),
         ),
       ]),
@@ -242,7 +254,12 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
       context: context,
       title: 'Autre montant',
       subtitle: '${m.nom} · reste à payer ${_fmt.format(reste)} F sur ${_fmt.format(m.montantCotisation)} F',
-      builder: (_) => _MontantForm(membreId: m.id, reste: reste, mise: m.montantCotisation, fmt: _fmt),
+      builder: (_) => _MontantForm(
+          membreId: m.id,
+          reste: reste,
+          retard: _anciensDus(m, _sem).values.fold(0, (a, b) => a + b),
+          mise: m.montantCotisation,
+          fmt: _fmt),
     );
     if (montant != null) await _encaisser(m, montant: montant);
   }
@@ -501,7 +518,8 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     }
   }
 
-  String _moisCourant() => DateFormat('MMMM', 'fr_FR').format(DateTime.now());
+  // Mois du samedi encaissé, pas du jour : le 1er février, on encaisse encore le samedi 30 janvier.
+  String _moisCourant() => DateFormat('MMMM', 'fr_FR').format(_store.dateDuSamedi(_sem));
 
   Widget _ligne(Membre m) {
     final paye    = _store.aPayeSemaine(m.id, _sem);
@@ -657,13 +675,14 @@ class _TontineChip extends StatelessWidget {
 }
 
 
-/// Saisie d'un montant libre : moins que la mise (partiel) ou plus (avance sur les semaines suivantes).
+/// Saisie d'un montant libre : moins que la mise (partiel) ou plus (retards, puis avance).
 class _MontantForm extends StatefulWidget {
   final int membreId;
   final int reste;
+  final int retard;
   final int mise;
   final NumberFormat fmt;
-  const _MontantForm({required this.membreId, required this.reste, required this.mise, required this.fmt});
+  const _MontantForm({required this.membreId, required this.reste, required this.retard, required this.mise, required this.fmt});
 
   @override
   State<_MontantForm> createState() => _MontantFormState();
@@ -710,7 +729,12 @@ class _MontantFormState extends State<_MontantForm> {
     if (v == null || v <= 0) return null;
     if (v < widget.reste) return 'Semaine partielle · reste ${widget.fmt.format(widget.reste - v)} F';
     if (v == widget.reste) return 'Semaine complète';
-    return '${widget.fmt.format(v - widget.reste)} F d\'avance sur les semaines suivantes';
+    final surplus = v - widget.reste;
+    final enRetard = surplus < widget.retard ? surplus : widget.retard;
+    return [
+      if (enRetard > 0) '${widget.fmt.format(enRetard)} F sur les retards',
+      if (surplus > enRetard) '${widget.fmt.format(surplus - enRetard)} F d\'avance',
+    ].join(' · ');
   }
 
   void _valider() {
