@@ -372,13 +372,23 @@ class _HistoriqueDistributionsPageState
   bool    _isLoading = true;
   String? _error;
 
+  static final int _anneeCourante = DateTime.now().year;
+  static final int _premiereAnnee = _anneeCourante - 5;
+  int _annee = _anneeCourante;
+
   @override
   void initState() { super.initState(); _charger(); }
+
+  void _changerAnnee(int annee) {
+    if (annee == _annee || _isLoading) return;
+    setState(() { _annee = annee; _distributions = []; });
+    _charger();
+  }
 
   Future<void> _charger() async {
     setState(() { _isLoading = true; _error = null; });
     try {
-      final res  = await ApiService().getDistributions();
+      final res  = await ApiService().getDistributions(annee: _annee);
       final data = (res['data'] as List?) ?? [];
       setState(() => _distributions = data.cast<Map<String, dynamic>>());
     } on ApiException catch (e) {
@@ -410,10 +420,17 @@ class _HistoriqueDistributionsPageState
       body: RefreshIndicator(
         onRefresh: _charger,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+          YearSelector(
+            annee: _annee,
+            min: _premiereAnnee,
+            max: _anneeCourante,
+            onChanged: _changerAnnee,
+          ),
+          const SizedBox(height: 16),
           HeroCard(
-            label: 'Total distribué',
+            label: 'Total distribué · $_annee',
             value: '${fmt.format(_total)} CFA',
-            caption: '$n remise${n > 1 ? 's' : ''} aux bénéficiaires',
+            caption: '$n remise${n > 1 ? 's' : ''} en $_annee',
             icon: Icons.account_balance_wallet_outlined,
           ),
           const SizedBox(height: 16),

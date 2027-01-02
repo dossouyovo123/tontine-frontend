@@ -1009,3 +1009,68 @@ class _MotifSheetState extends State<_MotifSheet> {
     );
   }
 }
+
+/// Sélecteur d'année : précédente / suivante, borné. Utilisé par les écrans
+/// qui se règlent par année de tontine (distributions, etc.).
+class YearSelector extends StatelessWidget {
+  final int annee;
+  final int min;
+  final int max;
+  final ValueChanged<int> onChanged;
+  const YearSelector({super.key, required this.annee, required this.min, required this.max, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(children: [
+          _YearStep(
+            icon: Icons.west_rounded,
+            tooltip: 'Année précédente',
+            onTap: annee > min ? () => onChanged(annee - 1) : null,
+          ),
+          Expanded(
+            child: Column(children: [
+              Text('$annee',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.text)),
+              Text(annee == max ? 'Année en cours' : 'Année close',
+                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ]),
+          ),
+          _YearStep(
+            icon: Icons.east_rounded,
+            tooltip: 'Année suivante',
+            onTap: annee < max ? () => onChanged(annee + 1) : null,
+          ),
+        ]),
+      );
+}
+
+class _YearStep extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  const _YearStep({required this.icon, required this.tooltip, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Icon(icon,
+              size: 16,
+              color: enabled ? AppColors.navy : AppColors.textMuted.withValues(alpha: 0.4)),
+        ),
+      ),
+    );
+  }
+}

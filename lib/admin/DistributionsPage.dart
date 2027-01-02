@@ -34,6 +34,10 @@ class _DistributionsPageState extends State<DistributionsPage> {
   bool _isLoading = true;
   String? _error;
 
+  static final int _anneeCourante = DateTime.now().year;
+  static final int _premiereAnnee = _anneeCourante - 5;
+  int _annee = _anneeCourante;
+
   static final _fmt = NumberFormat('#,###', 'fr_FR');
 
   @override
@@ -71,7 +75,7 @@ class _DistributionsPageState extends State<DistributionsPage> {
   Future<void> _chargerHistorique() async {
     setState(() { _isLoading = true; _error = null; });
     try {
-      final res = await ApiService().getDistributions();
+      final res = await ApiService().getDistributions(annee: _annee);
       final data = (res['data'] as List?) ?? (res as List?) ?? [];
       setState(() => _historique = data.cast<Map<String, dynamic>>());
     } on ApiException catch (e) {
@@ -84,6 +88,12 @@ class _DistributionsPageState extends State<DistributionsPage> {
   }
 
   int get _total => _historique.fold(0, (s, d) => s + (d['montant'] as int? ?? 0));
+
+  void _changerAnnee(int annee) {
+    if (annee == _annee || _isLoading) return;
+    setState(() { _annee = annee; _historique = []; });
+    _chargerHistorique();
+  }
 
   Future<void> _creerDistribution() async {
     FocusScope.of(context).unfocus();
@@ -294,12 +304,19 @@ class _DistributionsPageState extends State<DistributionsPage> {
           padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            YearSelector(
+              annee: _annee,
+              min: _premiereAnnee,
+              max: _anneeCourante,
+              onChanged: _changerAnnee,
+            ),
+            const SizedBox(height: 16),
             HeroCard(
-              label: 'Total distribué',
+              label: 'Total distribué · $_annee',
               value: '${_fmt.format(_total)} CFA',
               caption: _isLoading
                   ? 'Chargement...'
-                  : '${_historique.length} distribution${_historique.length > 1 ? 's' : ''} enregistrée${_historique.length > 1 ? 's' : ''}',
+                  : '${_historique.length} distribution${_historique.length > 1 ? 's' : ''} en $_annee',
               icon: Icons.account_balance_wallet_outlined,
             ),
             // Le second admin consulte ; seul le principal sort de l'argent.

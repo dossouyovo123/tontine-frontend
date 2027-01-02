@@ -443,8 +443,14 @@ class ApiService {
   Future<void> supprimerSanction(int id) async => req('DELETE', '/sanctions/$id');
 
   // ── Distributions ─────────────────────────────────────────
-  Future<Map<String, dynamic>> getDistributions({int? membreId}) =>
-      _toutesLesPages(membreId != null ? '/distributions?membre_id=$membreId' : '/distributions');
+  Future<Map<String, dynamic>> getDistributions({int? membreId, int? annee}) {
+    final params = <String>[
+      if (membreId != null) 'membre_id=$membreId',
+      if (annee != null) 'annee=$annee',
+    ];
+    final chemin = params.isEmpty ? '/distributions' : '/distributions?${params.join('&')}';
+    return _toutesLesPages(chemin);
+  }
 
   Future<Map<String, dynamic>> creerDistribution({
     required int membreId,
