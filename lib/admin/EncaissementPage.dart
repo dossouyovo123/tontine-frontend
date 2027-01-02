@@ -163,7 +163,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
   Future<bool> _confirmerRetards(Membre m, int sem, int verse) async {
     final dus = _anciensDus(m, sem);
     if (dus.isEmpty) return true;
-    final duMaintenant = _store.resteAPayer(m, sem);
+    final duMaintenant = m.estMensuel ? _store.resteAPayer(m, sem) : _store.resteSemaine(m, sem);
     var argent = verse - duMaintenant;
     final soldes = <int>[];
     final restants = <int>[];
@@ -224,7 +224,11 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
     final choix = await showFormSheet<String>(
       context: context,
       title: m.nom,
-      subtitle: '${m.estMensuel ? 'Mois de ${_moisCourant()}' : 'Semaine $_sem'} · reste à payer ${_fmt.format(reste)} F',
+      subtitle: m.estMensuel
+          ? 'Mois de ${_moisCourant()} · reste ${_fmt.format(reste)} F'
+          : m.estJournalier
+              ? 'Journalier · semaine $_sem · reste ${_fmt.format(_store.resteSemaine(m, _sem))} F cette semaine'
+              : 'Semaine $_sem · reste à payer ${_fmt.format(reste)} F',
       builder: (ctx) => TileGroup(children: [
         ActionTile(
           icon: Icons.check_circle_outline_rounded,
@@ -232,14 +236,18 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
           title: 'Encaisser ${_fmt.format(reste)} F',
           subtitle: m.estMensuel
               ? 'Tout le mois'
-              : reste == m.montantCotisation ? 'Mise complète' : 'Complète la semaine',
+              : m.estJournalier
+                  ? 'Un jour'
+                  : reste == m.montantCotisation ? 'Mise complète' : 'Complète la semaine',
           onTap: () => Navigator.pop(ctx, 'tout'),
         ),
         ActionTile(
           icon: Icons.timelapse_rounded,
           color: AppColors.warning,
           title: 'Autre montant',
-          subtitle: 'Moins que la mise, ou plus pour les retards et l\'avance',
+          subtitle: m.estJournalier
+              ? 'Toute la semaine, ou un autre montant'
+              : 'Moins que la mise, ou plus pour les retards et l\'avance',
           onTap: () => Navigator.pop(ctx, 'partiel'),
         ),
       ]),
@@ -249,7 +257,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
   }
 
   Future<void> _autreMontant(Membre m) async {
-    final reste = _store.resteAPayer(m, _sem);
+    final reste = m.estJournalier ? _store.resteSemaine(m, _sem) : _store.resteAPayer(m, _sem);
     final montant = await showFormSheet<int>(
       context: context,
       title: 'Autre montant',
@@ -534,6 +542,8 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
         : null;
     final details = [
       if (m.estMensuel) 'Mensuel · ${_moisCourant()} · ${_fmt.format(_store.resteAPayer(m, _sem))} F'
+      else if (m.estJournalier)
+        'Journalier · ${_fmt.format(m.montantJournalier ?? 0)} F/jour · reste ${_fmt.format(_store.resteSemaine(m, _sem))} F'
       else '${_fmt.format(m.montantCotisation)} F',
       if (m.telephone.isNotEmpty) m.telephone,
     ].join(' · ');
@@ -605,7 +615,7 @@ class _EncaissementPageState extends State<EncaissementPage> with WidgetsBinding
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                         ),
-                        child: Text(partiel
+                        child: Text(partiel && !m.estJournalier
                             ? 'Compléter ${_fmt.format(m.montantCotisation - verse)}'
                             : 'Encaisser'),
                       ),

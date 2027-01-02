@@ -213,7 +213,7 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
           ],
           const SectionLabel('Paiement'),
           Wrap(spacing: 8, children: [
-            for (final (valeur, libelle) in [('hebdo', 'Par semaine'), ('mensuel', 'Par mois')])
+            for (final (valeur, libelle) in [('hebdo', 'Par semaine'), ('mensuel', 'Par mois'), ('journalier', 'Par jour')])
               ChoiceChip(
                 label: Text(libelle),
                 selected: _frequence == valeur,
@@ -227,7 +227,9 @@ class _FormulaireMembrePageState extends State<FormulaireMembrePage> {
           Text(
               _frequence == 'mensuel'
                   ? 'Paie chaque mois les samedis du 2e samedi du mois au 1er samedi du mois suivant, au plus tard ce jour-là.'
-                  : 'Paie chaque samedi.',
+                  : _frequence == 'journalier'
+                      ? 'Paie du lundi au samedi (6 jours). Le montant saisi est pris chaque jour ; la semaine complète vaut 6 fois ce montant.'
+                      : 'Paie chaque samedi.',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
         ],
       ),

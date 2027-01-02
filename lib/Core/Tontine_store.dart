@@ -559,7 +559,9 @@ class Membre {
   // ← NOUVEAU
   final int?          tontineId;
   final TontineModel? tontine;
-  final int           montantCotisation; // montant propre au membre
+  final int           montantCotisation; // montant propre au membre (semaine complète)
+  /// Montant d'un jour pour un journalier (null sinon) ; la semaine vaut 6 jours.
+  final int?          montantJournalier;
   /// 'hebdo' ou 'mensuel' : un salarié paie son mois, au plus tard le 1er samedi du mois suivant.
   final String        frequence;
   /// Année du registre où le membre est inscrit ; chaque année a son registre (numéros repartant de 1).
@@ -583,12 +585,14 @@ class Membre {
     this.tontineId           = null,    // ← NOUVEAU
     this.tontine             = null,    // ← NOUVEAU
     this.montantCotisation   = kMontantHebdo, // ← NOUVEAU
+    this.montantJournalier,
     this.frequence           = 'hebdo',
     this.anneeRegistre,
     this.peutReinscrire      = false,
   });
 
   bool get estMensuel => frequence == 'mensuel';
+  bool get estJournalier => frequence == 'journalier';
 
   factory Membre.fromJson(Map<String, dynamic> j) {
     TontineModel? tontine;
@@ -616,6 +620,7 @@ class Membre {
       montantCotisation:   j['montant_cotisation'] as int? ??
           tontine?.montant         ??
           kMontantHebdo,
+      montantJournalier:   j['montant_journalier'] as int?,
       frequence:           j['frequence'] as String? ?? 'hebdo',
       anneeRegistre:       j['annee_registre'] as int?,
       peutReinscrire:      j['peut_reinscrire'] == true,
@@ -670,10 +675,18 @@ class TontineStore extends ChangeNotifier {
   /// membreId -> ce qui reste à payer sur le mois en cours, pour les salariés (donné par le serveur).
   Map<int, int> restesDuMois = {};
 
+  /// Reste de la semaine complète (6 jours pour un journalier).
+  int resteSemaine(Membre m, int semaine) => m.montantCotisation - montantPartiel(m.id, semaine);
+
+  /// Montant proposé par défaut à l'encaissement : le mois (salarié), un jour (journalier), sinon la semaine.
   int resteAPayer(Membre m, int semaine) {
     final mois = restesDuMois[m.id];
     if (m.estMensuel && mois != null && mois > 0) return mois;
-    return m.montantCotisation - montantPartiel(m.id, semaine);
+    final reste = resteSemaine(m, semaine);
+    if (m.estJournalier && m.montantJournalier != null && m.montantJournalier! < reste) {
+      return m.montantJournalier!;
+    }
+    return reste;
   }
 
   bool estPartiel(int membreId, int semaine) => statutSemaine(membreId, semaine) == 'partiel';

@@ -281,7 +281,7 @@ class _PointSamediPageState extends State<PointSamediPage> {
 
   Widget _absent(Map<String, dynamic> a) => _ligne(
         a,
-        a['frequence'] == 'mensuel' ? 'Paie au mois' : 'Reste à payer',
+        a['frequence'] == 'mensuel' ? 'Paie au mois' : a['frequence'] == 'journalier' ? 'Paie au jour' : 'Reste à payer',
         '${_fmt.format(a['reste'] ?? 0)} F',
         null,
       );
@@ -380,7 +380,7 @@ Future<Uint8List> pdfPointSamedi(Map<String, dynamic> point) async {
         for (final a in absents)
           [
             '${a['num_registre']}', '${a['nom']}',
-            a['frequence'] == 'mensuel' ? 'Paie au mois' : 'Paie à la semaine',
+            a['frequence'] == 'mensuel' ? 'Paie au mois' : a['frequence'] == 'journalier' ? 'Paie au jour' : 'Paie à la semaine',
             '${_fmt.format(a['reste'] ?? 0)} CFA',
           ],
       ]),
